@@ -10,15 +10,6 @@ x-prod-app: &prod-app
   <<: *prod-runtime
   env_file: ./.env.prod
 
-x-bot-service: &bot-service
-  <<: *prod-app
-  image: "ghcr.io/hars-21/paperdrill-bot:${PAPERDRILL_IMAGE_TAG:?Set PAPERDRILL_IMAGE_TAG in .env.prod}"
-  profiles: ["bots"]
-  restart: on-failure:5
-  depends_on:
-    backend:
-      condition: service_healthy
-
 services:
   backend:
     <<: *prod-app
@@ -97,27 +88,6 @@ services:
     volumes:
       - ./nginx/conf.d/:/etc/nginx/conf.d:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
-
-  btc-bot:
-    <<: *bot-service
-    environment:
-      MARKET: BTC_USD
-      SERVICE_EMAIL: btc.service@paperdrill.dev
-      MAX_ORDER_QTY: 0.1
-
-  sol-bot:
-    <<: *bot-service
-    environment:
-      MARKET: SOL_USD
-      SERVICE_EMAIL: sol.service@paperdrill.dev
-      MAX_ORDER_QTY: 10
-
-  eth-bot:
-    <<: *bot-service
-    environment:
-      MARKET: ETH_USD
-      SERVICE_EMAIL: eth.service@paperdrill.dev
-      MAX_ORDER_QTY: 1
 
 volumes:
   engine-snapshots:

@@ -27,8 +27,6 @@ jobs:
             target: runner
           - service: worker
             target: runner
-          - service: bot
-            target: ""
           - service: market-maker
             target: runner
     steps:

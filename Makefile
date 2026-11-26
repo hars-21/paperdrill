@@ -4,13 +4,12 @@ TAG ?=
 DEV_COMPOSE := ./scripts/compose.sh dev
 PROD_COMPOSE := ./scripts/compose.sh prod
 
-.PHONY: up build down restart status logs shell bots-up bots-stop \
+.PHONY: up build down restart status logs shell \
 	market-maker-up market-maker-stop market-maker-restart \
 	market-maker-build market-maker-logs market-maker-status \
 	db-prepare db-seed migrate-dev migrate-reset \
 	test-unit test-integration bench \
 	images-build images-push prod-config deploy prod-status prod-logs \
-	prod-bots-up prod-bots-stop \
 	prod-market-maker-up prod-market-maker-stop prod-market-maker-restart \
 	prod-market-maker-logs prod-market-maker-status \
 	prod-db-migrate clean
@@ -39,12 +38,6 @@ logs:
 shell:
 	@if [ -z "$(SERVICE)" ]; then echo "Set SERVICE, for example: make shell SERVICE=backend" >&2; exit 1; fi
 	$(DEV_COMPOSE) exec $(SERVICE) sh
-
-bots-up:
-	$(DEV_COMPOSE) --profile bots up -d --build btc-bot sol-bot eth-bot
-
-bots-stop:
-	$(DEV_COMPOSE) --profile bots stop btc-bot sol-bot eth-bot
 
 market-maker-up:
 	./scripts/market-maker.sh dev start
@@ -112,13 +105,6 @@ prod-logs:
 
 prod-db-migrate:
 	./scripts/migrate-neon-to-self-hosted.sh
-
-prod-bots-up:
-	$(PROD_COMPOSE) --profile bots pull btc-bot sol-bot eth-bot
-	$(PROD_COMPOSE) --profile bots up -d btc-bot sol-bot eth-bot
-
-prod-bots-stop:
-	$(PROD_COMPOSE) --profile bots stop btc-bot sol-bot eth-bot
 
 prod-market-maker-up:
 	./scripts/market-maker.sh prod start

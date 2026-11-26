@@ -1,12 +1,3 @@
-x-dev-bot: &dev-bot
-  build: ./bot
-  env_file: ./.env.dev
-  profiles: ["bots"]
-  restart: on-failure:5
-  depends_on:
-    backend:
-      condition: service_healthy
-
 services:
   backend:
     build:
@@ -81,30 +72,6 @@ services:
         condition: service_healthy
       worker:
         condition: service_healthy
-
-  btc-bot:
-    <<: *dev-bot
-    environment:
-      BASE_URL: http://backend:8000
-      MARKET: BTC_USD
-      SERVICE_EMAIL: btc.service@paperdrill.dev
-      MAX_ORDER_QTY: 0.1
-
-  sol-bot:
-    <<: *dev-bot
-    environment:
-      BASE_URL: http://backend:8000
-      MARKET: SOL_USD
-      SERVICE_EMAIL: sol.service@paperdrill.dev
-      MAX_ORDER_QTY: 10
-
-  eth-bot:
-    <<: *dev-bot
-    environment:
-      BASE_URL: http://backend:8000
-      MARKET: ETH_USD
-      SERVICE_EMAIL: eth.service@paperdrill.dev
-      MAX_ORDER_QTY: 1
 
 volumes:
   postgres-data:
