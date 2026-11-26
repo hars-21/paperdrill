@@ -17,6 +17,7 @@ export interface EventConsumerDeps {
 	state: MakerState;
 	isAborted: () => boolean;
 	onError: (message: string, error: unknown) => void;
+	onCaughtUp?: () => void;
 }
 
 export async function consumeEvents({
@@ -25,8 +26,10 @@ export async function consumeEvents({
 	state,
 	isAborted,
 	onError,
+	onCaughtUp,
 }: EventConsumerDeps): Promise<void> {
 	let cursor = (await client.get(config.cursorKey)) ?? "0-0";
+	let caughtUp = false;
 
 	while (!isAborted()) {
 		try {
@@ -35,7 +38,13 @@ export async function consumeEvents({
 				{ BLOCK: config.blockMs, COUNT: config.batchSize },
 			);
 
-			if (!streams) continue;
+			if (!streams) {
+				if (!caughtUp) {
+					caughtUp = true;
+					onCaughtUp?.();
+				}
+				continue;
+			}
 
 			for (const stream of streams) {
 				for (const message of stream.messages) {

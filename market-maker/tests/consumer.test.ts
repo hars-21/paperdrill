@@ -133,3 +133,34 @@ test("a malformed event is skipped without stalling later messages", async () =>
 	expect(cursor).toBe("2-0");
 	expect(state.balance("service-1", "USD").available).toBe(7_000n);
 });
+
+test("consumer reports initial catch-up once the stream has been drained", async () => {
+	const state = new MakerState(new Set(["service-1"]));
+	let aborted = false;
+	let caughtUp = 0;
+
+	await consumeEvents({
+		client: {
+			get: async () => null,
+			set: async () => {},
+			xRead: async () => {
+				aborted = true;
+				return null;
+			},
+		} as never,
+		config: {
+			stream: "stream:engine-events",
+			cursorKey: "cursor",
+			blockMs: 1,
+			batchSize: 10,
+		},
+		state,
+		isAborted: () => aborted,
+		onError: () => {},
+		onCaughtUp: () => {
+			caughtUp++;
+		},
+	});
+
+	expect(caughtUp).toBe(1);
+});
