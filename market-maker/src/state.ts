@@ -1,7 +1,12 @@
+import type { MakerSnapshot, SnapshotBalance } from "./db";
 import type { EngineEventRecord, MakerBalance, MakerOrder } from "./types";
 
 export function balanceKey(userId: string, asset: string) {
 	return `${userId}:${asset}`;
+}
+
+function isActive(order: MakerOrder): boolean {
+	return order.status === "OPEN" || order.status === "PARTIALLY_FILLED";
 }
 
 export class MakerState {
@@ -39,12 +44,37 @@ export class MakerState {
 		}
 	}
 
+	restore(snapshot: MakerSnapshot): void {
+		for (const balance of snapshot.balances) {
+			if (!this.ownerUserIds.has(balance.userId)) continue;
+			this.setBalance(balance);
+		}
+
+		for (const order of snapshot.orders) {
+			if (!this.ownerUserIds.has(order.userId)) continue;
+			this.track(order);
+		}
+	}
+
+	track(order: MakerOrder): void {
+		if (!this.ownerUserIds.has(order.userId)) return;
+		this.orders.set(order.id, { ...order });
+	}
+
+	setBalance(balance: SnapshotBalance): void {
+		this.balances.set(balanceKey(balance.userId, balance.asset), {
+			available: balance.available,
+			locked: balance.locked,
+		});
+	}
+
+	activeOrders(): MakerOrder[] {
+		return [...this.orders.values()].filter(isActive);
+	}
+
 	ordersFor(userId: string, symbol: string): MakerOrder[] {
-		return [...this.orders.values()].filter(
-			(order) =>
-				order.userId === userId &&
-				order.symbol === symbol &&
-				(order.status === "OPEN" || order.status === "PARTIALLY_FILLED"),
+		return this.activeOrders().filter(
+			(order) => order.userId === userId && order.symbol === symbol,
 		);
 	}
 

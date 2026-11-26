@@ -126,3 +126,43 @@ test("unsupported event versions are ignored", () => {
 	state.apply({ ...raw, version: 2 });
 	expect(state.orderCount).toBe(0);
 });
+
+test("a database snapshot seeds balances and open orders", () => {
+	const state = new MakerState(new Set([owner]));
+	const raw = orderEvent("order.created");
+	if (raw.event.type !== "order.created") throw new Error("unexpected event");
+
+	state.restore({
+		balances: [{ userId: owner, asset: "USD", available: 10_000n, locked: 2_000n }],
+		orders: [raw.event.order],
+	});
+
+	expect(state.balance(owner, "USD")).toEqual({ available: 10_000n, locked: 2_000n });
+	expect(state.ordersFor(owner, "BTC_USD")).toEqual([raw.event.order]);
+});
+
+test("tracked orders are visible immediately and can be forgotten", () => {
+	const state = new MakerState(new Set([owner]));
+	const raw = orderEvent("order.created");
+	if (raw.event.type !== "order.created") throw new Error("unexpected event");
+
+	state.track(raw.event.order);
+	expect(state.activeOrders()).toHaveLength(1);
+
+	state.forget(raw.event.order.id);
+	expect(state.activeOrders()).toHaveLength(0);
+});
+
+test("snapshot rows for other owners are ignored", () => {
+	const state = new MakerState(new Set([owner]));
+	const raw = orderEvent("order.created", { userId: "someone-else" });
+	if (raw.event.type !== "order.created") throw new Error("unexpected event");
+
+	state.restore({
+		balances: [{ userId: "someone-else", asset: "USD", available: 1n, locked: 0n }],
+		orders: [raw.event.order],
+	});
+
+	expect(state.orderCount).toBe(0);
+	expect(state.balance("someone-else", "USD")).toEqual({ available: 0n, locked: 0n });
+});
