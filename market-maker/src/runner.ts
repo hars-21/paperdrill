@@ -55,6 +55,20 @@ export async function runMarketCycle({
 				priceScaled: quote.priceScaled,
 				qtyScaled: quote.qtyScaled,
 			});
+			// Track the quote before the engine event arrives so the next cycle
+			// does not post a duplicate ladder on a quiet event stream.
+			state.track({
+				id,
+				userId,
+				symbol: market.symbol,
+				side: quote.side,
+				type: "LIMIT",
+				price: quote.priceScaled,
+				qty: quote.qtyScaled,
+				filledQty: 0n,
+				status: "OPEN",
+				createdAt: now,
+			});
 			created++;
 		} catch (err) {
 			logger.error("Create failed", err, { symbol: market.symbol, orderId: id });

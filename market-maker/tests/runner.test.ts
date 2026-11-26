@@ -70,6 +70,27 @@ test("a funded market gets a full ladder without deposits", async () => {
 	expect(calls.deposits).toEqual([]);
 	expect(calls.creates.filter((order) => order.side === "BUY")).toHaveLength(2);
 	expect(calls.creates.filter((order) => order.side === "SELL")).toHaveLength(2);
+	expect(state.ordersFor(userId, market.symbol)).toHaveLength(4);
+});
+
+test("posted quotes are tracked so the next cycle does not duplicate the ladder", async () => {
+	const state = new MakerState(new Set([userId]));
+	state.credit(userId, "BTC", 20_000n);
+	state.credit(userId, "USD", 2_000_000n);
+	const calls = emptyCalls();
+	const deps = {
+		market,
+		userId,
+		anchorScaled: anchor,
+		maxTopUpNotional: 500,
+		writer: fakeWriter(calls),
+		state,
+		now: 1_000_000,
+	};
+
+	expect(await runMarketCycle(deps)).toEqual({ cancelled: 0, created: 4 });
+	expect(await runMarketCycle(deps)).toEqual({ cancelled: 0, created: 0 });
+	expect(calls.creates).toHaveLength(4);
 });
 
 test("unfunded accounts are topped up within the configured cap", async () => {
@@ -131,5 +152,8 @@ test("stale quotes are cancelled before fresh replacements are posted", async ()
 
 	expect(result.cancelled).toBe(1);
 	expect(calls.cancels).toEqual(["old-order"]);
-	expect(state.orderCount).toBe(0);
+	expect(state.ordersFor(userId, market.symbol).some((order) => order.id === "old-order")).toBe(
+		false,
+	);
+	expect(state.ordersFor(userId, market.symbol)).toHaveLength(4);
 });
