@@ -43,6 +43,22 @@ services:
       postgres:
         condition: service_healthy
 
+  market-maker:
+    <<: *prod-app
+    image: "ghcr.io/hars-21/paperdrill-market-maker:${PAPERDRILL_IMAGE_TAG:?Set PAPERDRILL_IMAGE_TAG in .env.prod}"
+    restart: on-failure:5
+    environment:
+      MARKETS: '[{"symbol":"BTC_USD","serviceEmail":"btc.service@paperdrill.dev"},{"symbol":"SOL_USD","serviceEmail":"sol.service@paperdrill.dev"},{"symbol":"ETH_USD","serviceEmail":"eth.service@paperdrill.dev"}]'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      engine:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
+
   postgres:
     <<: *prod-runtime
     image: timescale/timescaledb:2.28.2-pg17
