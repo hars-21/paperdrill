@@ -108,6 +108,28 @@ export class MakerState {
 		this.balances.set(key, { ...current, available: current.available + amount });
 	}
 
+	reserve(userId: string, asset: string, amount: bigint): void {
+		if (amount <= 0n) return;
+
+		const key = balanceKey(userId, asset);
+		const current = this.balances.get(key) ?? { available: 0n, locked: 0n };
+		this.balances.set(key, {
+			available: current.available > amount ? current.available - amount : 0n,
+			locked: current.locked + amount,
+		});
+	}
+
+	release(userId: string, asset: string, amount: bigint): void {
+		if (amount <= 0n) return;
+
+		const key = balanceKey(userId, asset);
+		const current = this.balances.get(key) ?? { available: 0n, locked: 0n };
+		this.balances.set(key, {
+			available: current.available + amount,
+			locked: current.locked > amount ? current.locked - amount : 0n,
+		});
+	}
+
 	get orderCount(): number {
 		return this.orders.size;
 	}
