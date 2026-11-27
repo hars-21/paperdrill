@@ -61,8 +61,29 @@ test("startup cancels only active orders owned by the configured markets", async
 	expect(state.activeOrders().map((active) => active.id)).toEqual(["other-market"]);
 });
 
-test("a failed startup cancel leaves the order for the next cycle", async () => {
+test("startup releases cancelled order locks before the first seed", async () => {
 	const state = new MakerState(new Set([owner]));
+	state.setBalance({ userId: owner, asset: "BTC", available: 0n, locked: 2_500n });
+	state.setBalance({ userId: owner, asset: "USD", available: 0n, locked: 1_687_506n });
+	state.track(order({ id: "buy-locked" }));
+	state.track(order({ id: "sell-locked", side: "SELL" }));
+	const cancelled: string[] = [];
+
+	const result = await clearStaleOrders({
+		markets,
+		state,
+		writer: fakeWriter(cancelled),
+	});
+
+	expect(result).toBe(2);
+	expect(cancelled).toEqual(["buy-locked", "sell-locked"]);
+	expect(state.balance(owner, "BTC")).toEqual({ available: 2_500n, locked: 0n });
+	expect(state.balance(owner, "USD")).toEqual({ available: 1_687_506n, locked: 0n });
+});
+
+test("a failed startup cancel leaves the order and its lock intact", async () => {
+	const state = new MakerState(new Set([owner]));
+	state.setBalance({ userId: owner, asset: "USD", available: 0n, locked: 1_687_506n });
 	state.track(order());
 
 	const result = await clearStaleOrders({
@@ -73,4 +94,5 @@ test("a failed startup cancel leaves the order for the next cycle", async () => 
 
 	expect(result).toBe(0);
 	expect(state.activeOrders()).toHaveLength(1);
+	expect(state.balance(owner, "USD")).toEqual({ available: 0n, locked: 1_687_506n });
 });

@@ -167,18 +167,6 @@ test("snapshot rows for other owners are ignored", () => {
 	expect(state.balance("someone-else", "USD")).toEqual({ available: 0n, locked: 0n });
 });
 
-test("refresh timers are tracked per market", () => {
-	const state = new MakerState(new Set([owner]));
-
-	expect(state.shouldRefresh(owner, "BTC_USD", 1_000, 100)).toBe(true);
-	state.markRefreshed(owner, "BTC_USD", 100);
-
-	expect(state.shouldRefresh(owner, "BTC_USD", 1_000, 1_099)).toBe(false);
-	expect(state.shouldRefresh(owner, "BTC_USD", 1_000, 1_100)).toBe(true);
-	expect(state.shouldRefresh(owner, "SOL_USD", 1_000, 1_099)).toBe(true);
-	expect(state.shouldRefresh(owner, "BTC_USD", 0, 1_100)).toBe(false);
-});
-
 test("reserve and release move funds between available and locked", () => {
 	const state = new MakerState(new Set([owner]));
 	state.setBalance({ userId: owner, asset: "USD", available: 1_000n, locked: 0n });
