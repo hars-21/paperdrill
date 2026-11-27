@@ -157,3 +157,41 @@ test("stale quotes are cancelled before fresh replacements are posted", async ()
 	);
 	expect(state.ordersFor(userId, market.symbol)).toHaveLength(4);
 });
+
+test("a periodic refresh cancels the full ladder and reseeds it", async () => {
+	const state = new MakerState(new Set([userId]));
+	state.credit(userId, "BTC", 20_000n);
+	state.credit(userId, "USD", 2_000_000n);
+	state.track({
+		id: "older-order",
+		userId,
+		symbol: market.symbol,
+		side: "BUY",
+		type: "LIMIT",
+		price: anchor,
+		qty: 100n,
+		filledQty: 0n,
+		status: "OPEN",
+		createdAt: 0,
+	});
+	const calls = emptyCalls();
+	const deps = {
+		market: { ...market, refreshAllMs: 1_000 },
+		userId,
+		anchorScaled: anchor,
+		maxTopUpNotional: 500,
+		writer: fakeWriter(calls),
+		state,
+		rng: () => 0.5,
+	};
+
+	expect(await runMarketCycle({ ...deps, now: 1_000_000 })).toEqual({ cancelled: 1, created: 4 });
+	expect(calls.creates).toHaveLength(4);
+
+	expect(await runMarketCycle({ ...deps, now: 1_000_500 })).toEqual({ cancelled: 0, created: 0 });
+	expect(calls.cancels).toEqual(["older-order"]);
+	expect(calls.creates).toHaveLength(4);
+
+	expect(await runMarketCycle({ ...deps, now: 1_001_000 })).toEqual({ cancelled: 4, created: 4 });
+	expect(calls.creates).toHaveLength(8);
+});

@@ -13,6 +13,7 @@ export interface MarketRunnerDeps {
 	writer: CommandWriter;
 	state: MakerState;
 	now?: number;
+	rng?: () => number;
 }
 
 export async function runMarketCycle({
@@ -23,6 +24,7 @@ export async function runMarketCycle({
 	writer,
 	state,
 	now = Date.now(),
+	rng = Math.random,
 }: MarketRunnerDeps): Promise<{ cancelled: number; created: number }> {
 	await ensureFunds({ market, userId, anchorScaled, state, writer, maxTopUpNotional });
 
@@ -31,8 +33,16 @@ export async function runMarketCycle({
 		quote: toNumber(state.balance(userId, market.quoteAsset).available, market.pricePrecision),
 	};
 
-	const ladder = buildLadder(market, anchorScaled, available);
-	const plan = planRequotes(market, ladder, state.ordersFor(userId, market.symbol), now);
+	const ladder = buildLadder(market, anchorScaled, available, { rng });
+	const force = state.shouldRefresh(userId, market.symbol, market.refreshAllMs ?? 0, now);
+	const plan = planRequotes(
+		market,
+		ladder,
+		state.ordersFor(userId, market.symbol),
+		now,
+		force,
+	);
+	if (force) state.markRefreshed(userId, market.symbol, now);
 
 	for (const order of plan.cancel) {
 		try {

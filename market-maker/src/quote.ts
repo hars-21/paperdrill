@@ -10,6 +10,9 @@ export interface QuoteMarket {
 	levelStepBps: number;
 	driftBps: number;
 	maxSkewBps: number;
+	anchorJitterBps?: number;
+	qtyJitterPct?: number;
+	refreshAllMs?: number;
 	staleOrderMs: number;
 	maxOrderNotional: number;
 	maxInventoryNotional: number;
@@ -25,6 +28,33 @@ export interface Quote {
 	side: OrderSide;
 	priceScaled: bigint;
 	qtyScaled: bigint;
+}
+
+export interface QuoteOptions {
+	rng?: () => number;
+}
+
+export function jitterAnchorScaled(
+	anchorScaled: bigint,
+	maxJitterBps: number,
+	rng: () => number = Math.random,
+): bigint {
+	if (maxJitterBps <= 0) return anchorScaled;
+
+	const bps = Math.round((rng() * 2 - 1) * maxJitterBps);
+	return applyBps(anchorScaled, bps);
+}
+
+export function jitterQtyScaled(
+	qtyScaled: bigint,
+	maxJitterPct: number,
+	rng: () => number = Math.random,
+): bigint {
+	if (maxJitterPct <= 0 || qtyScaled <= 0n) return qtyScaled;
+
+	// Only shrink from the funded target so jitter never overspends balances.
+	const factor = Math.max(0.05, 1 - rng() * maxJitterPct);
+	return (qtyScaled * BigInt(Math.round(factor * 10_000))) / 10_000n;
 }
 
 export interface RequotePlan {
@@ -70,10 +100,13 @@ export function buildLadder(
 	market: QuoteMarket,
 	anchorScaled: bigint,
 	available: AvailableBalances,
+	options: QuoteOptions = {},
 ): Quote[] {
 	if (anchorScaled <= 0n) return [];
 
-	const skew = inventorySkewBps(anchorScaled, available, market);
+	const rng = options.rng ?? Math.random;
+	const quotedAnchor = jitterAnchorScaled(anchorScaled, market.anchorJitterBps ?? 0, rng);
+	const skew = inventorySkewBps(quotedAnchor, available, market);
 	const halfSpread = Math.trunc(market.spreadBps / 2);
 	// Keep the near-touch ask away from the anchor even at maximum skew.
 	const effectiveSkew = Math.min(skew, Math.max(0, halfSpread - 1));
@@ -85,8 +118,12 @@ export function buildLadder(
 		const askBps = Math.max(1, distance - effectiveSkew);
 
 		for (const side of ["BUY", "SELL"] as const) {
-			const priceScaled = applyBps(anchorScaled, side === "BUY" ? -bidBps : askBps);
-			const qtyScaled = quoteQty(side, priceScaled, available, market);
+			const priceScaled = applyBps(quotedAnchor, side === "BUY" ? -bidBps : askBps);
+			const qtyScaled = jitterQtyScaled(
+				quoteQty(side, priceScaled, available, market),
+				market.qtyJitterPct ?? 0,
+				rng,
+			);
 			if (qtyScaled > 0n) quotes.push({ level, side, priceScaled, qtyScaled });
 		}
 	}
@@ -137,11 +174,14 @@ export function planRequotes(
 	ladder: Quote[],
 	openOrders: MakerOrder[],
 	now: number,
+	force = false,
 ): RequotePlan {
 	const plan: RequotePlan = { cancel: [], create: [] };
 	const active = openOrders.filter(
 		(order) => order.status === "OPEN" || order.status === "PARTIALLY_FILLED",
 	);
+
+	if (force) return { cancel: [...active], create: [...ladder] };
 
 	for (const side of ["BUY", "SELL"] as const) {
 		const sideOrders = active.filter((order) => order.side === side);

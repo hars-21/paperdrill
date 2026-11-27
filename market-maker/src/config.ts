@@ -11,6 +11,10 @@ const decimalSchema = z
 	.trim()
 	.regex(/^\d+(\.\d+)?$/, "must be a non-negative decimal string");
 
+const percentSchema = decimalSchema.refine((value) => Number(value) <= 1, {
+	message: "must be between 0 and 1",
+});
+
 const envSchema = z.object({
 	NODE_ENV: z.enum(["development", "test", "production"]),
 	REDIS_URL: z.string().trim().min(1),
@@ -42,7 +46,10 @@ const envSchema = z.object({
 	LEVEL_STEP_BPS: z.coerce.number().int().positive().default(6),
 	DRIFT_BPS: z.coerce.number().int().nonnegative().default(8),
 	MAX_SKEW_BPS: z.coerce.number().int().nonnegative().default(30),
+	ANCHOR_JITTER_BPS: z.coerce.number().int().nonnegative().max(1_000).default(25),
+	QTY_JITTER_PCT: percentSchema.default("0.25"),
 	STALE_ORDER_MS: z.coerce.number().int().positive().default(30_000),
+	REFRESH_ALL_MS: z.coerce.number().int().positive().default(6_000),
 	MAX_ORDER_NOTIONAL: decimalSchema.default("25"),
 	MAX_INVENTORY_NOTIONAL: decimalSchema.default("250"),
 	MAX_TOP_UP_NOTIONAL: decimalSchema.default("500"),
@@ -81,7 +88,10 @@ export const config = {
 	levelStepBps: env.LEVEL_STEP_BPS,
 	driftBps: env.DRIFT_BPS,
 	maxSkewBps: env.MAX_SKEW_BPS,
+	anchorJitterBps: env.ANCHOR_JITTER_BPS,
+	qtyJitterPct: Number(env.QTY_JITTER_PCT),
 	staleOrderMs: env.STALE_ORDER_MS,
+	refreshAllMs: env.REFRESH_ALL_MS,
 	maxOrderNotional: Number(env.MAX_ORDER_NOTIONAL),
 	maxInventoryNotional: Number(env.MAX_INVENTORY_NOTIONAL),
 	maxTopUpNotional: Number(env.MAX_TOP_UP_NOTIONAL),

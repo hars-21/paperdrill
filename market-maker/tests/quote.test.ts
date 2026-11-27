@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 import { applyBps } from "../src/decimal";
-import { buildLadder, inventorySkewBps, planRequotes, type QuoteMarket } from "../src/quote";
+import {
+	buildLadder,
+	inventorySkewBps,
+	jitterAnchorScaled,
+	jitterQtyScaled,
+	planRequotes,
+	type QuoteMarket,
+} from "../src/quote";
 import type { MakerOrder } from "../src/types";
 
 const anchor = 6_750_025n; // 67500.25
@@ -126,4 +133,43 @@ test("missing levels are created", () => {
 
 	expect(plan.cancel).toHaveLength(0);
 	expect(plan.create).toHaveLength(ladder.length);
+});
+
+test("anchor jitter stays inside the configured basis-point band", () => {
+	expect(jitterAnchorScaled(anchor, 25, () => 1)).toBe(applyBps(anchor, 25));
+	expect(jitterAnchorScaled(anchor, 25, () => 0)).toBe(applyBps(anchor, -25));
+	expect(jitterAnchorScaled(anchor, 0, () => 1)).toBe(anchor);
+});
+
+test("quantity jitter stays positive and inside the configured band", () => {
+	expect(jitterQtyScaled(1_000n, 0.25, () => 1)).toBe(750n);
+	expect(jitterQtyScaled(1_000n, 0.25, () => 0)).toBe(1_000n);
+	expect(jitterQtyScaled(1_000n, 0, () => 1)).toBe(1_000n);
+});
+
+test("a forced refresh replaces every active order", () => {
+	const ladder = buildLadder(market, anchor, { base: 0, quote: 10_000 });
+	const open = [
+		order({ id: "bid-1" }),
+		order({ id: "bid-2", side: "SELL" as const, price: applyBps(anchor, 10) }),
+	];
+
+	const plan = planRequotes(market, ladder, open, now, true);
+
+	expect(plan.cancel.map((item) => item.id)).toEqual(["bid-1", "bid-2"]);
+	expect(plan.create).toHaveLength(ladder.length);
+});
+
+test("jittered quotes keep bids below asks", () => {
+	const jitteredMarket = { ...market, anchorJitterBps: 25, qtyJitterPct: 0.25 };
+	const ladder = buildLadder(jitteredMarket, anchor, { base: 10, quote: 10_000 }, { rng: () => 1 });
+
+	const bestBid = Math.max(
+		...ladder.filter((quote) => quote.side === "BUY").map((quote) => Number(quote.priceScaled)),
+	);
+	const bestAsk = Math.min(
+		...ladder.filter((quote) => quote.side === "SELL").map((quote) => Number(quote.priceScaled)),
+	);
+
+	expect(bestBid).toBeLessThan(bestAsk);
 });
