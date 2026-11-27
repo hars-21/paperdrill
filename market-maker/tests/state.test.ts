@@ -178,3 +178,17 @@ test("refresh timers are tracked per market", () => {
 	expect(state.shouldRefresh(owner, "SOL_USD", 1_000, 1_099)).toBe(true);
 	expect(state.shouldRefresh(owner, "BTC_USD", 0, 1_100)).toBe(false);
 });
+
+test("reserve and release move funds between available and locked", () => {
+	const state = new MakerState(new Set([owner]));
+	state.setBalance({ userId: owner, asset: "USD", available: 1_000n, locked: 0n });
+
+	state.reserve(owner, "USD", 300n);
+	expect(state.balance(owner, "USD")).toEqual({ available: 700n, locked: 300n });
+
+	state.release(owner, "USD", 300n);
+	expect(state.balance(owner, "USD")).toEqual({ available: 1_000n, locked: 0n });
+
+	state.release(owner, "USD", 500n);
+	expect(state.balance(owner, "USD")).toEqual({ available: 1_500n, locked: 0n });
+});

@@ -195,3 +195,40 @@ test("a periodic refresh cancels the full ladder and reseeds it", async () => {
 	expect(await runMarketCycle({ ...deps, now: 1_001_000 })).toEqual({ cancelled: 4, created: 4 });
 	expect(calls.creates).toHaveLength(8);
 });
+
+test("a forced refresh reuses funds locked in the cancelled ladder", async () => {
+	const state = new MakerState(new Set([userId]));
+	state.setBalance({ userId, asset: "BTC", available: 0n, locked: 20_000n });
+	state.setBalance({ userId, asset: "USD", available: 0n, locked: 2_000_000n });
+
+	for (const [index, side] of (["BUY", "BUY", "SELL", "SELL"] as const).entries()) {
+		state.track({
+			id: `locked-${index}`,
+			userId,
+			symbol: market.symbol,
+			side,
+			type: "LIMIT",
+			price: anchor,
+			qty: 14n,
+			filledQty: 0n,
+			status: "OPEN",
+			createdAt: 0,
+		});
+	}
+
+	const calls = emptyCalls();
+	const result = await runMarketCycle({
+		market: { ...market, refreshAllMs: 1_000 },
+		userId,
+		anchorScaled: anchor,
+		maxTopUpNotional: 500,
+		writer: fakeWriter(calls),
+		state,
+		now: 1_000_000,
+		rng: () => 0.5,
+	});
+
+	expect(result).toEqual({ cancelled: 4, created: 4 });
+	expect(calls.deposits).toEqual([]);
+	expect(calls.creates).toHaveLength(4);
+});
