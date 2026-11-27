@@ -9,14 +9,9 @@ function isActive(order: MakerOrder): boolean {
 	return order.status === "OPEN" || order.status === "PARTIALLY_FILLED";
 }
 
-function refreshKey(userId: string, symbol: string) {
-	return `${userId}:${symbol}`;
-}
-
 export class MakerState {
 	private readonly orders = new Map<string, MakerOrder>();
 	private readonly balances = new Map<string, MakerBalance>();
-	private readonly lastRefreshes = new Map<string, number>();
 
 	constructor(private readonly ownerUserIds: ReadonlySet<string>) {}
 
@@ -71,17 +66,6 @@ export class MakerState {
 			available: balance.available,
 			locked: balance.locked,
 		});
-	}
-
-	shouldRefresh(userId: string, symbol: string, intervalMs: number, now: number): boolean {
-		if (intervalMs <= 0) return false;
-
-		const last = this.lastRefreshes.get(refreshKey(userId, symbol));
-		return last === undefined || now - last >= intervalMs;
-	}
-
-	markRefreshed(userId: string, symbol: string, now: number): void {
-		this.lastRefreshes.set(refreshKey(userId, symbol), now);
 	}
 
 	activeOrders(): MakerOrder[] {

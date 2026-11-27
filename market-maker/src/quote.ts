@@ -1,4 +1,4 @@
-import { applyBps, clamp, divRound, scaledDown, toNumber } from "./decimal";
+import { applyBps, clamp, scaledDown, toNumber } from "./decimal";
 import type { MakerOrder, OrderSide } from "./types";
 
 export interface QuoteMarket {
@@ -6,16 +6,12 @@ export interface QuoteMarket {
 	pricePrecision: number;
 	qtyPrecision: number;
 	levelsPerSide: number;
+	churnPerSide: number;
 	spreadBps: number;
 	levelStepBps: number;
-	driftBps: number;
-	maxSkewBps: number;
-	anchorJitterBps?: number;
-	qtyJitterPct?: number;
-	refreshAllMs?: number;
-	staleOrderMs: number;
+	priceJitterBps: number;
+	qtyJitterPct: number;
 	maxOrderNotional: number;
-	maxInventoryNotional: number;
 }
 
 export interface AvailableBalances {
@@ -30,8 +26,9 @@ export interface Quote {
 	qtyScaled: bigint;
 }
 
-export interface QuoteOptions {
-	rng?: () => number;
+export interface ChurnSelection {
+	cancel: MakerOrder[];
+	createLevels: Record<OrderSide, number[]>;
 }
 
 export function jitterAnchorScaled(
@@ -40,175 +37,138 @@ export function jitterAnchorScaled(
 	rng: () => number = Math.random,
 ): bigint {
 	if (maxJitterBps <= 0) return anchorScaled;
-
-	const bps = Math.round((rng() * 2 - 1) * maxJitterBps);
-	return applyBps(anchorScaled, bps);
+	return applyBps(anchorScaled, Math.round((rng() * 2 - 1) * maxJitterBps));
 }
 
-export function jitterQtyScaled(
-	qtyScaled: bigint,
+export function jitterNotional(
+	maxNotional: number,
 	maxJitterPct: number,
 	rng: () => number = Math.random,
-): bigint {
-	if (maxJitterPct <= 0 || qtyScaled <= 0n) return qtyScaled;
-
-	// Only shrink from the funded target so jitter never overspends balances.
-	const factor = Math.max(0.05, 1 - rng() * maxJitterPct);
-	return (qtyScaled * BigInt(Math.round(factor * 10_000))) / 10_000n;
-}
-
-export interface RequotePlan {
-	cancel: MakerOrder[];
-	create: Quote[];
-}
-
-export function inventorySkewBps(
-	anchorScaled: bigint,
-	available: AvailableBalances,
-	market: QuoteMarket,
 ): number {
-	const anchor = toNumber(anchorScaled, market.pricePrecision);
-	const baseNotional = available.base * anchor;
-	const neutralNotional = market.maxInventoryNotional / 2;
-	if (neutralNotional <= 0) return 0;
-
-	return Math.round(
-		clamp(
-			((baseNotional - neutralNotional) / neutralNotional) * market.maxSkewBps,
-			-market.maxSkewBps,
-			market.maxSkewBps,
-		),
-	);
+	if (maxNotional <= 0) return 0;
+	const factor = 1 - clamp(rng(), 0, 1) * clamp(maxJitterPct, 0, 1);
+	return maxNotional * Math.max(0.05, factor);
 }
 
-function quoteQty(
-	side: OrderSide,
-	price: bigint,
-	available: AvailableBalances,
-	market: QuoteMarket,
-): bigint {
-	const priceNumber = toNumber(price, market.pricePrecision);
-	if (!Number.isFinite(priceNumber) || priceNumber <= 0) return 0n;
-
-	const notionalCap = market.maxOrderNotional / priceNumber;
-	const balanceCap = side === "BUY" ? available.quote / priceNumber : available.base;
-	const quantity = Math.max(0, Math.min(notionalCap, balanceCap));
-	return scaledDown(quantity, market.qtyPrecision);
+function numberSafe(value: number): number {
+	return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 export function buildLadder(
 	market: QuoteMarket,
 	anchorScaled: bigint,
 	available: AvailableBalances,
-	options: QuoteOptions = {},
+	rng: () => number = Math.random,
+	fundedLevels = market.levelsPerSide,
 ): Quote[] {
-	if (anchorScaled <= 0n) return [];
+	if (anchorScaled <= 0n || market.levelsPerSide <= 0 || fundedLevels <= 0) return [];
 
-	const rng = options.rng ?? Math.random;
-	const quotedAnchor = jitterAnchorScaled(anchorScaled, market.anchorJitterBps ?? 0, rng);
-	const skew = inventorySkewBps(quotedAnchor, available, market);
-	const halfSpread = Math.trunc(market.spreadBps / 2);
-	// Keep the near-touch ask away from the anchor even at maximum skew.
-	const effectiveSkew = Math.min(skew, Math.max(0, halfSpread - 1));
+	const anchor = jitterAnchorScaled(anchorScaled, market.priceJitterBps, rng);
+	const anchorPrice = numberSafe(toNumber(anchor, market.pricePrecision));
+	if (anchorPrice <= 0) return [];
+
+	// Spend the same capped budget on each side so depth stays balanced even
+	// when one asset is scarce. Replacement cycles pass only the funds released
+	// by the orders they are about to cancel.
+	const budget = Math.min(available.quote, available.base * anchorPrice) / fundedLevels;
+	const maxNotional = Math.min(market.maxOrderNotional, budget);
+	if (maxNotional <= 0) return [];
+
+	const halfSpread = Math.max(1, Math.trunc(market.spreadBps / 2));
 	const quotes: Quote[] = [];
 
 	for (let level = 0; level < market.levelsPerSide; level++) {
 		const distance = Math.max(1, halfSpread + level * market.levelStepBps);
-		const bidBps = Math.max(1, distance + effectiveSkew);
-		const askBps = Math.max(1, distance - effectiveSkew);
+		const bid = applyBps(anchor, -distance);
+		const ask = applyBps(anchor, distance);
+		const bidPrice = numberSafe(toNumber(bid, market.pricePrecision));
+		const askPrice = numberSafe(toNumber(ask, market.pricePrecision));
+		if (bidPrice <= 0 || askPrice <= 0) continue;
 
-		for (const side of ["BUY", "SELL"] as const) {
-			const priceScaled = applyBps(quotedAnchor, side === "BUY" ? -bidBps : askBps);
-			const qtyScaled = jitterQtyScaled(
-				quoteQty(side, priceScaled, available, market),
-				market.qtyJitterPct ?? 0,
-				rng,
-			);
-			if (qtyScaled > 0n) quotes.push({ level, side, priceScaled, qtyScaled });
-		}
+		const notional = jitterNotional(maxNotional, market.qtyJitterPct, rng);
+		const buyQty = scaledDown(notional / bidPrice, market.qtyPrecision);
+		const sellQty = scaledDown(notional / askPrice, market.qtyPrecision);
+
+		if (buyQty > 0n) quotes.push({ level, side: "BUY", priceScaled: bid, qtyScaled: buyQty });
+		if (sellQty > 0n) quotes.push({ level, side: "SELL", priceScaled: ask, qtyScaled: sellQty });
 	}
 
 	return quotes;
 }
 
-function sortByPrice(side: OrderSide, orders: MakerOrder[], quotes: Quote[]) {
-	const price = (order: MakerOrder) => order.price ?? 0n;
-	return {
-		orders: [...orders].sort((a, b) =>
-			side === "BUY" ? Number(price(b) - price(a)) : Number(price(a) - price(b)),
-		),
-		quotes: quotes.sort((a, b) =>
-			side === "BUY"
-				? Number(b.priceScaled - a.priceScaled)
-				: Number(a.priceScaled - b.priceScaled),
-		),
-	};
+function sortByPrice(side: OrderSide, orders: MakerOrder[]): MakerOrder[] {
+	return [...orders].sort((a, b) => {
+		const left = a.price ?? 0n;
+		const right = b.price ?? 0n;
+		return side === "BUY" ? Number(right - left) : Number(left - right);
+	});
 }
 
-function shouldReplace(
-	market: QuoteMarket,
-	order: MakerOrder,
-	quote: Quote,
-	now: number,
-): boolean {
-	if (order.price === null) return true;
-	if (now - order.createdAt >= market.staleOrderMs) return true;
+function sampleIndexes(length: number, count: number, rng: () => number): number[] {
+	if (length <= 0 || count <= 0) return [];
 
-	const drift = divRound(
-		(order.price > quote.priceScaled ? order.price - quote.priceScaled : quote.priceScaled - order.price) *
-			10_000n,
-		quote.priceScaled,
-	);
-	if (drift > BigInt(market.driftBps)) return true;
+	const pool = Array.from({ length }, (_, index) => index);
+	const take = Math.min(count, length);
 
-	const remaining = order.qty - order.filledQty;
-	if (remaining <= 0n) return true;
-	// Requote when remaining size is more than ~25% away from the target.
-	if (remaining * 4n < quote.qtyScaled * 3n || remaining * 4n > quote.qtyScaled * 5n) return true;
+	for (let index = 0; index < take; index++) {
+		const offset = Math.floor(clamp(rng(), 0, 0.999_999_999) * (length - index));
+		const swap = index + offset;
+		[pool[index], pool[swap]] = [pool[swap]!, pool[index]!];
+	}
 
-	return false;
+	return pool.slice(0, take);
 }
 
-export function planRequotes(
+export function selectChurn(
 	market: QuoteMarket,
-	ladder: Quote[],
 	openOrders: MakerOrder[],
-	now: number,
-	force = false,
-): RequotePlan {
-	const plan: RequotePlan = { cancel: [], create: [] };
+	rng: () => number = Math.random,
+): ChurnSelection {
 	const active = openOrders.filter(
 		(order) => order.status === "OPEN" || order.status === "PARTIALLY_FILLED",
 	);
-
-	if (force) return { cancel: [...active], create: [...ladder] };
+	const selection: ChurnSelection = { cancel: [], createLevels: { BUY: [], SELL: [] } };
 
 	for (const side of ["BUY", "SELL"] as const) {
-		const sideOrders = active.filter((order) => order.side === side);
-		const sideQuotes = ladder.filter((quote) => quote.side === side);
-		const { orders, quotes } = sortByPrice(side, sideOrders, sideQuotes);
-		const count = Math.max(orders.length, quotes.length);
+		const orders = sortByPrice(
+			side,
+			active.filter((order) => order.side === side),
+		);
+		const withinTarget = Math.min(orders.length, market.levelsPerSide);
+		const churn = sampleIndexes(withinTarget, market.churnPerSide, rng);
+		const extras = Array.from(
+			{ length: Math.max(0, orders.length - market.levelsPerSide) },
+			(_, index) => market.levelsPerSide + index,
+		);
+		const cancelIndexes = [...new Set([...churn, ...extras])].sort((a, b) => a - b);
 
-		for (let index = 0; index < count; index++) {
+		for (const index of cancelIndexes) {
 			const order = orders[index];
-			const quote = quotes[index];
+			if (order) selection.cancel.push(order);
+		}
 
-			if (!quote) {
-				if (order) plan.cancel.push(order);
-				continue;
-			}
+		const levels = new Set<number>();
+		for (const index of cancelIndexes) {
+			if (index < market.levelsPerSide) levels.add(index);
+		}
+		for (let level = orders.length; level < market.levelsPerSide; level++) levels.add(level);
+		selection.createLevels[side] = [...levels].sort((a, b) => a - b);
+	}
 
-			if (!order) {
-				plan.create.push(quote);
-				continue;
-			}
+	return selection;
+}
 
-			if (shouldReplace(market, order, quote, now)) {
-				plan.cancel.push(order);
-				plan.create.push(quote);
-			}
+export function quotesForLevels(ladder: Quote[], selection: ChurnSelection): Quote[] {
+	const byLevel = new Map<string, Quote>();
+	for (const quote of ladder) byLevel.set(`${quote.side}:${quote.level}`, quote);
+
+	const quotes: Quote[] = [];
+	for (const side of ["BUY", "SELL"] as const) {
+		for (const level of selection.createLevels[side]) {
+			const quote = byLevel.get(`${side}:${level}`);
+			if (quote) quotes.push(quote);
 		}
 	}
 
-	return plan;
+	return quotes;
 }

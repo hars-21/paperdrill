@@ -22,16 +22,12 @@ function quoteConfig(market: ResolvedMarket) {
 	return {
 		...market,
 		levelsPerSide: config.levelsPerSide,
+		churnPerSide: config.churnPerSide,
 		spreadBps: config.spreadBps,
 		levelStepBps: config.levelStepBps,
-		driftBps: config.driftBps,
-		maxSkewBps: config.maxSkewBps,
-		anchorJitterBps: config.anchorJitterBps,
+		priceJitterBps: config.priceJitterBps,
 		qtyJitterPct: config.qtyJitterPct,
-		refreshAllMs: config.refreshAllMs,
-		staleOrderMs: config.staleOrderMs,
 		maxOrderNotional: config.maxOrderNotional,
-		maxInventoryNotional: config.maxInventoryNotional,
 	};
 }
 
