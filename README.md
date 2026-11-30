@@ -3,7 +3,7 @@
   <p><strong>Competitive trading, powered by a real matching engine.</strong></p>
 
   <p>
-    <a href="https://github.com/hars-21/paperdrill/releases"><img alt="Release v1.3.0" src="https://img.shields.io/badge/release-v1.2.0-6d5dfc"></a>
+    <a href="https://github.com/hars-21/paperdrill/releases"><img alt="Release v1.4.0" src="https://img.shields.io/badge/release-v1.2.0-6d5dfc"></a>
     <a href="https://github.com/hars-21/paperdrill/actions/workflows/test.yml"><img alt="CI passing" src="https://github.com/hars-21/paperdrill/actions/workflows/test.yml/badge.svg?branch=main&event=push"></a>
     <img alt="Bun" src="https://img.shields.io/badge/runtime-Bun-000000?logo=bun&logoColor=white">
     <img alt="Docker" src="https://img.shields.io/badge/deployment-Docker-2496ed?logo=docker&logoColor=white">
@@ -33,16 +33,16 @@ PaperDrill is a competitive trading platform built around credit markets, a real
 
 ![PaperDrill architecture](/assets/architecture.png)
 
-| Service    | Responsibility                                                              |
-| ---------- | --------------------------------------------------------------------------- |
-| `frontend` | React SPA for markets, trading, account management, and leaderboard         |
-| `docs`     | Mintlify site for product guides and API documentation                      |
-| `backend`  | Express REST/WebSocket API, authentication, validation, and market metadata |
-| `engine`   | In-memory balances, order books, matching, and periodic snapshots           |
-| `worker`   | Persists orders/fills/balances and derives candles and tickers              |
-| `market-maker` | Single internal liquidity service that keeps every book live and active |
-| PostgreSQL | Accounts, markets, orders, fills, candles, credits, and leaderboard data    |
-| Redis      | Commands, responses, event streams, pub/sub, and runtime checkpoints        |
+| Service        | Responsibility                                                              |
+| -------------- | --------------------------------------------------------------------------- |
+| `frontend`     | React SPA for markets, trading, account management, and leaderboard         |
+| `docs`         | Mintlify site for product guides and API documentation                      |
+| `backend`      | Express REST/WebSocket API, authentication, validation, and market metadata |
+| `engine`       | In-memory balances, order books, matching, and periodic snapshots           |
+| `worker`       | Persists orders/fills/balances and derives candles and tickers              |
+| `market-maker` | Single internal liquidity service that keeps every book live and active     |
+| PostgreSQL     | Accounts, markets, orders, fills, candles, credits, and leaderboard data    |
+| Redis          | Commands, responses, event streams, pub/sub, and runtime checkpoints        |
 
 Backend, engine, worker, and market-maker communicate through Redis; the market-maker also restores its state from PostgreSQL. Production uses an external PostgreSQL provider; Redis and engine snapshots use persistent Docker volumes, with nginx running on the application host.
 
