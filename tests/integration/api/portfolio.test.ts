@@ -154,6 +154,7 @@ test("portfolio endpoints expose projected positions and trade history", async (
 		});
 	}
 
+	// The live balance snapshot can arrive before the fill is projected into cost basis and history.
 	const portfolio = await waitFor(
 		async () => {
 			const response = await buyer.client.request<PortfolioResponse>("/v1/portfolio");
@@ -164,9 +165,14 @@ test("portfolio endpoints expose projected positions and trade history", async (
 				(position) =>
 					position.asset === "ETH" &&
 					position.qty === "5.000" &&
-					position.available === "5.000",
+					position.available === "5.000" &&
+					position.costBasis === "5000.00" &&
+					position.averageCost === "1000.00" &&
+					position.lastBuyPrice === "1000.00" &&
+					position.tradeCount === 1 &&
+					position.partial === false,
 			),
-		{ description: "portfolio position", timeoutMs: 15000 },
+		{ description: "projected portfolio position", timeoutMs: 15000 },
 	);
 
 	expect(portfolio).toMatchObject({ quoteAsset: "USD", netContributions: "10000.00" });

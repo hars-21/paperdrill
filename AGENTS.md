@@ -7,7 +7,7 @@ PaperDrill is a Bun/TypeScript monorepo without a root `package.json`. Each pack
 - `backend/`: Express REST/WebSocket API and Prisma schema/migrations.
 - `engine/`: in-memory order matching and snapshot persistence.
 - `worker/`: Redis stream persistence, candles, and tickers.
-- `bot/`: optional market-making clients.
+- `market-maker/`: single internal liquidity service that keeps all books live.
 - `frontend/`: React 19/Tailwind 4 SPA; static assets live in `frontend/public/`.
 - `docs/`: Mintlify documentation source and site configuration.
 - `tests/integration/`: black-box cross-service tests.
@@ -40,7 +40,7 @@ Tests use `bun:test` and `.test.ts` filenames. Add unit coverage for local logic
 
 ## Commit & Pull Request Guidelines
 
-Use Conventional Commit prefixes: `feat:`, `fix:`, `docs:`, `ci:`, or a scope such as `fix(bot):`. Keep commits focused. Pull requests should explain the change, identify affected services, link issues, list verification commands, and include screenshots for visible frontend work. Call out migrations, environment changes, or snapshot compatibility concerns.
+Use Conventional Commit prefixes: `feat:`, `fix:`, `docs:`, `ci:`, or a scope such as `fix(market-maker):`. Keep commits focused. Pull requests should explain the change, identify affected services, link issues, list verification commands, and include screenshots for visible frontend work. Call out migrations, environment changes, or snapshot compatibility concerns.
 
 ## Security & Configuration
 

@@ -17,7 +17,7 @@ if [[ -e "$dump_file" ]]; then
 fi
 
 echo "Stopping application writers..."
-"${compose[@]}" stop backend engine worker btc-bot sol-bot eth-bot
+"${compose[@]}" stop backend engine worker market-maker
 
 echo "Starting self-hosted PostgreSQL..."
 "${compose[@]}" up -d --wait postgres

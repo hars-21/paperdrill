@@ -40,11 +40,11 @@ PaperDrill is a competitive trading platform built around credit markets, a real
 | `backend`  | Express REST/WebSocket API, authentication, validation, and market metadata |
 | `engine`   | In-memory balances, order books, matching, and periodic snapshots           |
 | `worker`   | Persists orders/fills/balances and derives candles and tickers              |
-| `bot`      | Optional market makers for the supported markets                            |
+| `market-maker` | Single internal liquidity service that keeps every book live and active |
 | PostgreSQL | Accounts, markets, orders, fills, candles, credits, and leaderboard data    |
 | Redis      | Commands, responses, event streams, pub/sub, and runtime checkpoints        |
 
-Backend, engine, and worker communicate through Redis. Production uses an external PostgreSQL provider; Redis and engine snapshots use persistent Docker volumes, with nginx running on the application host.
+Backend, engine, worker, and market-maker communicate through Redis; the market-maker also restores its state from PostgreSQL. Production uses an external PostgreSQL provider; Redis and engine snapshots use persistent Docker volumes, with nginx running on the application host.
 
 ## Tech Stack
 
