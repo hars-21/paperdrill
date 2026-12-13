@@ -3,7 +3,7 @@
   <p><strong>Competitive trading, powered by a real matching engine.</strong></p>
 
   <p>
-    <a href="https://github.com/hars-21/paperdrill/releases"><img alt="Release v1.4.0" src="https://img.shields.io/badge/release-v1.2.0-6d5dfc"></a>
+    <a href="https://github.com/hars-21/paperdrill/releases"><img alt="Release v1.4.1" src="https://img.shields.io/badge/release-v1.4.1-6d5dfc"></a>
     <a href="https://github.com/hars-21/paperdrill/actions/workflows/test.yml"><img alt="CI passing" src="https://github.com/hars-21/paperdrill/actions/workflows/test.yml/badge.svg?branch=main&event=push"></a>
     <img alt="Bun" src="https://img.shields.io/badge/runtime-Bun-000000?logo=bun&logoColor=white">
     <img alt="Docker" src="https://img.shields.io/badge/deployment-Docker-2496ed?logo=docker&logoColor=white">
