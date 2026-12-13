@@ -1,5 +1,6 @@
 import { deriveData } from "./candle";
 import { deriveTicker } from "./ticker";
+import { shouldRecordBalanceHistory } from "./balanceHistory";
 import { pool } from "./db";
 import { logger } from "./logger";
 import { getMarket } from "./markets";
@@ -195,8 +196,12 @@ export function queueFill(fill: StreamFill) {
 export function queueBalance(id: string, event: StreamBalanceEvent) {
 	const entry = { id, event };
 
-	balanceHistoryBucket.set(id, entry);
+	// Always keep the latest projection so the "Balance" table stays accurate.
 	balanceBucket.set(`${event.userId}:${event.asset}`, entry);
+
+	if (!shouldRecordBalanceHistory(event, isServiceUser(event.userId))) return;
+
+	balanceHistoryBucket.set(id, entry);
 }
 
 export async function flushBatch() {
@@ -204,6 +209,7 @@ export async function flushBatch() {
 		orderBucket.size === 0 &&
 		fillBucket.size === 0 &&
 		balanceHistoryBucket.size === 0 &&
+		balanceBucket.size === 0 &&
 		positionEventBucket.size === 0 &&
 		pendingPositionCursor == null
 	)

@@ -16,14 +16,6 @@ function waitForHistory(client: ApiClient, expectedEntries: number) {
 	);
 }
 
-function waitForHistoryReason(client: ApiClient, reason: string) {
-	return waitFor(
-		() => client.getBalanceHistory(`?asset=USD&reason=${encodeURIComponent(reason)}`),
-		(response) => response.status === 200 && response.data.entries.length > 0,
-		{ description: `balance history reason ${reason}` },
-	);
-}
-
 test("balance history lists projected ledger entries with totals", async () => {
 	const user = await createTestUser("balance-history");
 	const response = await waitForHistory(user.client, 1);
@@ -72,24 +64,25 @@ test("balance history paginates and filters by asset and reason", async () => {
 	});
 	expect(order.status).toBe(201);
 
-	await waitForHistoryReason(user.client, "order.locked");
-	const history = await waitForHistory(user.client, 3);
+	// Reservation-only moves (order.locked) do not change the total balance and
+	// are intentionally left out of the user-facing ledger.
+	const history = await waitForHistory(user.client, 2);
 	const entries = history.data.entries.map((entry) => entry.reason);
-	expect(entries).toHaveLength(3);
-	expect(entries).toEqual(expect.arrayContaining(["credited", "initialized", "order.locked"]));
+	expect(entries).toHaveLength(2);
+	expect(entries).toEqual(expect.arrayContaining(["credited", "initialized"]));
 
-	const firstPage = await user.client.getBalanceHistory("?limit=2&page=1");
-	expect(firstPage.data.entries).toHaveLength(2);
+	const firstPage = await user.client.getBalanceHistory("?limit=1&page=1");
+	expect(firstPage.data.entries).toHaveLength(1);
 	expect(firstPage.data.pagination).toMatchObject({
 		page: 1,
-		limit: 2,
-		total: 3,
+		limit: 1,
+		total: 2,
 		totalPages: 2,
 		hasNextPage: true,
 		hasPreviousPage: false,
 	});
 
-	const secondPage = await user.client.getBalanceHistory("?limit=2&page=2");
+	const secondPage = await user.client.getBalanceHistory("?limit=1&page=2");
 	expect(secondPage.data.entries).toHaveLength(1);
 	expect(secondPage.data.pagination).toMatchObject({
 		page: 2,
@@ -99,7 +92,7 @@ test("balance history paginates and filters by asset and reason", async () => {
 	const paginatedReasons = [...firstPage.data.entries, ...secondPage.data.entries]
 		.map((entry) => entry.reason)
 		.sort();
-	expect(paginatedReasons).toEqual(["credited", "initialized", "order.locked"]);
+	expect(paginatedReasons).toEqual(["credited", "initialized"]);
 
 	const credited = await user.client.getBalanceHistory("?asset=USD&reason=credited");
 	expect(credited.data.pagination.total).toBe(1);
@@ -110,18 +103,9 @@ test("balance history paginates and filters by asset and reason", async () => {
 	});
 	expect(credited.data.filtered).toEqual({ entryCount: 1, netChange: "100.00" });
 
-	const locked = await user.client.getBalanceHistory("?asset=USD&reason=order.locked");
-	expect(locked.data.entries).toHaveLength(1);
-	expect(locked.data.entries[0]).toMatchObject({
-		asset: "USD",
-		available: "10000.00",
-		locked: "100.00",
-		deltaAvailable: "-100.00",
-		deltaLocked: "100.00",
-		deltaTotal: "0.00",
-		symbol: "ETH_USD",
-	});
-	expect(locked.data.filtered).toEqual({ entryCount: 1, netChange: "0.00" });
+	const reserved = await user.client.getBalanceHistory("?asset=USD&reason=order.locked");
+	expect(reserved.data.entries).toEqual([]);
+	expect(reserved.data.pagination.total).toBe(0);
 
 	const unmatched = await user.client.getBalanceHistory("?asset=BTC&reason=credited");
 	expect(unmatched.data.entries).toEqual([]);

@@ -467,8 +467,7 @@ export function BalanceHistoryPage() {
 							Balance history
 						</h1>
 						<p className="mt-1 max-w-2xl text-sm text-medium-emphasis">
-							Trace every credit, reservation, release and settlement recorded against your
-							account.
+							Trace every deposit, credit and trade settlement recorded against your account.
 						</p>
 					</div>
 					<div className="flex items-center gap-2">
