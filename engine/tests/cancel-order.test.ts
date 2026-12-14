@@ -1,13 +1,15 @@
 import { beforeEach, expect, test } from "bun:test";
-import { cancelOrder, placeOrder, resetState } from "./utils";
-import { getDepth } from "../src/modules/orderbook";
+import { cancelOrder, createTestEngine, placeOrder } from "./utils";
+import type { Engine } from "../src";
+
+let engine: Engine;
 
 beforeEach(() => {
-	resetState();
+	engine = createTestEngine();
 });
 
 test("cancel open limit order", async () => {
-	const order = await placeOrder({
+	const order = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -17,14 +19,14 @@ test("cancel open limit order", async () => {
 		qty: 100000n,
 	});
 
-	expect(await cancelOrder("1", order.id)).toMatchObject({
+	expect(cancelOrder(engine, "1", order.id)).toMatchObject({
 		id: order.id,
 		qty: 100000n,
 		filledQty: 0n,
 		status: "CANCELLED",
 	});
 
-	expect(await getDepth("BTC_USD")).toMatchObject({
+	expect(engine.orderbook.getDepth("BTC_USD")).toMatchObject({
 		symbol: "BTC_USD",
 		bids: [],
 		asks: [],
@@ -32,7 +34,7 @@ test("cancel open limit order", async () => {
 });
 
 test("cancel partially filled order", async () => {
-	const order = await placeOrder({
+	const order = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -42,7 +44,7 @@ test("cancel partially filled order", async () => {
 		qty: 100000n,
 	});
 
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "SELL",
@@ -52,14 +54,14 @@ test("cancel partially filled order", async () => {
 		qty: 40000n,
 	});
 
-	expect(await cancelOrder("1", order.id)).toMatchObject({
+	expect(cancelOrder(engine, "1", order.id)).toMatchObject({
 		id: order.id,
 		qty: 100000n,
 		filledQty: 40000n,
 		status: "CANCELLED",
 	});
 
-	expect(await getDepth("BTC_USD")).toMatchObject({
+	expect(engine.orderbook.getDepth("BTC_USD")).toMatchObject({
 		symbol: "BTC_USD",
 		bids: [],
 		asks: [],
@@ -67,7 +69,7 @@ test("cancel partially filled order", async () => {
 });
 
 test("cancel filled order", async () => {
-	const order = await placeOrder({
+	const order = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -77,7 +79,7 @@ test("cancel filled order", async () => {
 		qty: 50000n,
 	});
 
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "SELL",
@@ -87,13 +89,13 @@ test("cancel filled order", async () => {
 		qty: 50000n,
 	});
 
-	await expect(cancelOrder("1", order.id)).rejects.toThrow(
+	expect(() => cancelOrder(engine, "1", order.id)).toThrow(
 		"Filled orders cannot be cancelled",
 	);
 });
 
 test("cancel already cancelled order", async () => {
-	const order = await placeOrder({
+	const order = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -103,18 +105,18 @@ test("cancel already cancelled order", async () => {
 		qty: 50000n,
 	});
 
-	await cancelOrder("1", order.id);
+	cancelOrder(engine, "1", order.id);
 
-	const result = await cancelOrder("1", order.id);
+	const result = cancelOrder(engine, "1", order.id);
 	expect(result).toMatchObject({ message: "Order already cancelled" });
 });
 
 test("cancel unknown order", async () => {
-	await expect(cancelOrder("1", "invalid-order-id")).rejects.toThrow("Order not found");
+	expect(() => cancelOrder(engine, "1", "invalid-order-id")).toThrow("Order not found");
 });
 
 test("user tries to cancel another user's order", async () => {
-	const order = await placeOrder({
+	const order = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -124,5 +126,5 @@ test("user tries to cancel another user's order", async () => {
 		qty: 50000n,
 	});
 
-	await expect(cancelOrder("2", order.id)).rejects.toThrow("Order not found");
+	expect(() => cancelOrder(engine, "2", order.id)).toThrow("Order not found");
 });

@@ -10,12 +10,15 @@ export interface FillEvent {
 	fill: Fill;
 }
 
-export interface DepthEvent {
-	type: "depth.changed";
+export interface DepthChange {
 	symbol: string;
 	side: "bids" | "asks";
 	price: bigint;
 	qty: bigint;
+}
+
+export interface DepthEvent extends DepthChange {
+	type: "depth.changed";
 }
 
 export type BalanceChangeReason =

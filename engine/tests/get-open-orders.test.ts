@@ -1,13 +1,15 @@
 import { beforeEach, expect, test } from "bun:test";
-import { getOpenOrdersHandler } from "../src/handlers/getOpenOrders";
-import { cancelOrder, placeOrder, resetState } from "./utils";
+import { cancelOrder, createTestEngine, placeOrder } from "./utils";
+import type { Engine } from "../src";
+
+let engine: Engine;
 
 beforeEach(() => {
-	resetState();
+	engine = createTestEngine();
 });
 
 test("a user sees only their own active orders", async () => {
-	const ownOrder = await placeOrder({
+	const ownOrder = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -17,7 +19,7 @@ test("a user sees only their own active orders", async () => {
 		qty: 50000n,
 	});
 
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "SELL",
@@ -27,14 +29,14 @@ test("a user sees only their own active orders", async () => {
 		qty: 50000n,
 	});
 
-	const result = await getOpenOrdersHandler({ userId: "1" });
+	const result = engine.orders.listOpen("1");
 
 	expect(result).toHaveLength(1);
 	expect(result[0]).toMatchObject({ id: ownOrder.id, userId: "1", status: "OPEN" });
 });
 
 test("a partially filled limit order remains open with its filled quantity", async () => {
-	const order = await placeOrder({
+	const order = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -44,7 +46,7 @@ test("a partially filled limit order remains open with its filled quantity", asy
 		qty: 100000n,
 	});
 
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "SELL",
@@ -54,7 +56,7 @@ test("a partially filled limit order remains open with its filled quantity", asy
 		qty: 40000n,
 	});
 
-	const result = await getOpenOrdersHandler({ userId: "1" });
+	const result = engine.orders.listOpen("1");
 
 	expect(result).toHaveLength(1);
 	expect(result[0]).toMatchObject({
@@ -66,7 +68,7 @@ test("a partially filled limit order remains open with its filled quantity", asy
 });
 
 test("cancelled orders are removed from the active order list", async () => {
-	const order = await placeOrder({
+	const order = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -76,13 +78,13 @@ test("cancelled orders are removed from the active order list", async () => {
 		qty: 50000n,
 	});
 
-	await cancelOrder("1", order.id);
+	cancelOrder(engine, "1", order.id);
 
-	expect(await getOpenOrdersHandler({ userId: "1" })).toEqual([]);
+	expect(engine.orders.listOpen("1")).toEqual([]);
 });
 
 test("filled orders are removed from the active order list", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -92,7 +94,7 @@ test("filled orders are removed from the active order list", async () => {
 		qty: 50000n,
 	});
 
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "SELL",
@@ -102,5 +104,5 @@ test("filled orders are removed from the active order list", async () => {
 		qty: 50000n,
 	});
 
-	expect(await getOpenOrdersHandler({ userId: "1" })).toEqual([]);
+	expect(engine.orders.listOpen("1")).toEqual([]);
 });

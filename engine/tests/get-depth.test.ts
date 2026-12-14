@@ -1,13 +1,15 @@
 import { beforeEach, expect, test } from "bun:test";
-import { getDepth } from "../src/modules/orderbook";
-import { cancelOrder, placeOrder, resetState } from "./utils";
+import { cancelOrder, createTestEngine, placeOrder } from "./utils";
+import type { Engine } from "../src";
+
+let engine: Engine;
 
 beforeEach(() => {
-	resetState();
+	engine = createTestEngine();
 });
 
 test("empty orderbook", async () => {
-	const depth = await getDepth("BTC_USD");
+	const depth = engine.orderbook.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",
@@ -17,7 +19,7 @@ test("empty orderbook", async () => {
 });
 
 test("bids sorted highest first", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -26,7 +28,7 @@ test("bids sorted highest first", async () => {
 		price: 10000n,
 		qty: 50000n,
 	});
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -35,7 +37,7 @@ test("bids sorted highest first", async () => {
 		price: 12000n,
 		qty: 30000n,
 	});
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -45,7 +47,7 @@ test("bids sorted highest first", async () => {
 		qty: 20000n,
 	});
 
-	const depth = await getDepth("BTC_USD");
+	const depth = engine.orderbook.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",
@@ -68,7 +70,7 @@ test("bids sorted highest first", async () => {
 });
 
 test("asks sorted lowest first", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -77,7 +79,7 @@ test("asks sorted lowest first", async () => {
 		price: 12000n,
 		qty: 30000n,
 	});
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -86,7 +88,7 @@ test("asks sorted lowest first", async () => {
 		price: 10000n,
 		qty: 50000n,
 	});
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -96,7 +98,7 @@ test("asks sorted lowest first", async () => {
 		qty: 20000n,
 	});
 
-	const depth = await getDepth("BTC_USD");
+	const depth = engine.orderbook.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",
@@ -119,7 +121,7 @@ test("asks sorted lowest first", async () => {
 });
 
 test("same price orders should be grouped", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -128,7 +130,7 @@ test("same price orders should be grouped", async () => {
 		price: 10000n,
 		qty: 30000n,
 	});
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -138,7 +140,7 @@ test("same price orders should be grouped", async () => {
 		qty: 50000n,
 	});
 
-	const depth = await getDepth("BTC_USD");
+	const depth = engine.orderbook.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",
@@ -153,7 +155,7 @@ test("same price orders should be grouped", async () => {
 });
 
 test("filled orders should not appear", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -162,7 +164,7 @@ test("filled orders should not appear", async () => {
 		price: 10000n,
 		qty: 50000n,
 	});
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -172,7 +174,7 @@ test("filled orders should not appear", async () => {
 		qty: 50000n,
 	});
 
-	const depth = await getDepth("BTC_USD");
+	const depth = engine.orderbook.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",
@@ -182,7 +184,7 @@ test("filled orders should not appear", async () => {
 });
 
 test("cancelled orders should not appear", async () => {
-	const order = await placeOrder({
+	const order = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -191,9 +193,9 @@ test("cancelled orders should not appear", async () => {
 		price: 10000n,
 		qty: 50000n,
 	});
-	await cancelOrder("1", order.id);
+	cancelOrder(engine, "1", order.id);
 
-	const depth = await getDepth("BTC_USD");
+	const depth = engine.orderbook.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",

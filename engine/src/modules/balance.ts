@@ -1,285 +1,267 @@
-import { APPLIED_CREDITS, ASSETS, BALANCES } from "../store";
-import { emitEvent } from "../core/eventBus";
+import type { EventsModule } from "./event";
+import type { MarketsModule } from "./market";
+import type { OrderbookModule } from "./orderbook";
 import type { BalanceChangeReason } from "../types/event";
-import type { CreateOrderInput, InternalOrder, Fill, UserBalance } from "../types/domain";
-import { getMarket } from "./market";
-
-export interface LockResult {
-	asset: string;
-	locked: bigint;
-}
-
-export interface SettleResult {
-	id: string;
-	cost: bigint;
-	quoteAsset: string;
-	baseAsset: string;
-}
-
-export interface ReleaseResult {
-	asset: string;
-	released: bigint;
-}
+import type { Balance, CreateOrderInput, Fill, InternalOrder, UserBalance } from "../types/domain";
 
 function qtyScale(qtyPrecision: number): bigint {
 	return 10n ** BigInt(qtyPrecision);
 }
 
-function getAssetBalance(balance: UserBalance, asset: string) {
-	const assetBalance = balance[asset];
-	if (!assetBalance) throw new Error(`Missing balance for asset: ${asset}`);
-	return assetBalance;
+function copyBalance(balance: Balance): Balance {
+	return { available: balance.available, locked: balance.locked };
 }
 
-function ensureAssetBalance(balance: UserBalance, asset: string) {
-	return (balance[asset] ??= { available: 0n, locked: 0n });
-}
-
-function emitBalanceChanged(
-	userId: string,
-	asset: string,
-	deltaAvailable: bigint,
-	deltaLocked: bigint,
-	reason: BalanceChangeReason,
-	referenceId: string | null = null,
-	symbol: string | null = null,
-) {
-	const balance = BALANCES[userId]?.[asset];
-	if (!balance) return;
-	if (deltaAvailable === 0n && deltaLocked === 0n) return;
-
-	emitEvent({
-		type: "balance.changed",
-		userId,
-		asset,
-		available: balance.available,
-		locked: balance.locked,
-		deltaAvailable,
-		deltaLocked,
-		reason,
-		referenceId,
-		symbol,
-		occurredAt: Date.now(),
-	});
-}
-
-export function initializeUserBalance(userId: string, asset: string, amount: bigint) {
-	if (!ASSETS.has(asset)) {
-		throw new Error(`Unknown asset: ${asset}`);
-	}
-
-	if (!BALANCES[userId]) {
-		BALANCES[userId] = {
-			[asset]: { available: amount, locked: 0n },
-		};
-
-		emitBalanceChanged(userId, asset, amount, 0n, "initialized");
-	}
-
-	return BALANCES[userId];
-}
-
-export function addBalance(
-	userId: string,
-	asset: string,
-	amount: bigint,
-	meta?: { reason?: BalanceChangeReason; referenceId?: string | null },
-) {
-	if (!ASSETS.has(asset)) {
-		throw new Error(`Unknown asset: ${asset}`);
-	}
-
-	const userBalance = (BALANCES[userId] ??= {});
-	const assetBalance = ensureAssetBalance(userBalance, asset);
-	assetBalance.available += amount;
-
-	emitBalanceChanged(
-		userId,
-		asset,
-		amount,
-		0n,
-		meta?.reason ?? "deposited",
-		meta?.referenceId ?? null,
+function copyUserBalance(balance: UserBalance): UserBalance {
+	return Object.fromEntries(
+		Object.entries(balance).map(([asset, value]) => [asset, copyBalance(value)]),
 	);
-
-	return { [asset]: assetBalance };
 }
 
-export function applyCredit(creditId: string, userId: string, asset: string, amount: bigint) {
-	if (APPLIED_CREDITS.has(creditId)) {
-		return { applied: false, balance: getUserBalance(userId, asset) };
+export function createBalances({
+	markets,
+	orderbook,
+	events,
+}: {
+	markets: MarketsModule;
+	orderbook: OrderbookModule;
+	events: EventsModule;
+}) {
+	const balances = new Map<string, UserBalance>();
+	const appliedCredits = new Set<string>();
+
+	function getUserBalance(userId: string): UserBalance {
+		return balances.get(userId) ?? {};
 	}
 
-	const balance = addBalance(userId, asset, amount, {
-		reason: "credited",
-		referenceId: creditId,
-	});
-	APPLIED_CREDITS.add(creditId);
-
-	return { applied: true, balance };
-}
-
-export function getUserBalance(userId: string, asset?: string): UserBalance {
-	const userBalance = BALANCES[userId] ?? {};
-
-	if (asset) {
-		const assetBalance = userBalance[asset];
-		return assetBalance ? { [asset]: assetBalance } : {};
+	function getAssetBalance(balance: UserBalance, asset: string): Balance {
+		const assetBalance = balance[asset];
+		if (!assetBalance) throw new Error(`Missing balance for asset: ${asset}`);
+		return assetBalance;
 	}
 
-	return userBalance;
-}
+	function ensureAssetBalance(balance: UserBalance, asset: string): Balance {
+		return (balance[asset] ??= { available: 0n, locked: 0n });
+	}
 
-export function lockBalance(order: CreateOrderInput): LockResult {
-	const { id, userId, side, type, symbol, price, qty } = order;
+	function emitBalanceChanged(
+		userId: string,
+		asset: string,
+		deltaAvailable: bigint,
+		deltaLocked: bigint,
+		reason: BalanceChangeReason,
+		referenceId: string | null = null,
+		symbol: string | null = null,
+	) {
+		const balance = balances.get(userId)?.[asset];
+		if (!balance) return;
+		if (deltaAvailable === 0n && deltaLocked === 0n) return;
 
-	const market = getMarket(symbol);
-	const userBalance = getUserBalance(userId);
+		events.emit({
+			type: "balance.changed",
+			userId,
+			asset,
+			available: balance.available,
+			locked: balance.locked,
+			deltaAvailable,
+			deltaLocked,
+			reason,
+			referenceId,
+			symbol,
+			occurredAt: Date.now(),
+		});
+	}
 
-	if (side === "BUY") {
-		const quote = userBalance[market.quoteAsset];
-		const scale = qtyScale(market.qtyPrecision);
-		let lockAmount: bigint;
-
-		if (type === "LIMIT") {
-			if (price == null) throw new Error("LIMIT order must have price");
-			lockAmount = (price * qty) / scale;
-		} else {
-			if (market.bestAsk == null) throw new Error("No liquidity");
-
-			let remainingQty = qty;
-			lockAmount = 0n;
-
-			const askPrices = [...market.asks.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-			for (const askPrice of askPrices) {
-				const level = market.asks.get(askPrice);
-				if (!level) continue;
-
-				for (const restingOrder of level.orders) {
-					const availableQty = restingOrder.qty - restingOrder.filledQty;
-					const fillQty = remainingQty < availableQty ? remainingQty : availableQty;
-
-					lockAmount += (askPrice * fillQty) / scale;
-					remainingQty -= fillQty;
-
-					if (remainingQty === 0n) break;
-				}
-
-				if (remainingQty === 0n) break;
-			}
-		}
-
-		if (!quote || quote.available < lockAmount) {
-			throw new Error("Insufficient balance");
-		}
-
-		quote.available -= lockAmount;
-		quote.locked += lockAmount;
+	function deposit(
+		userId: string,
+		asset: string,
+		amount: bigint,
+		meta?: { reason?: BalanceChangeReason; referenceId?: string | null },
+	) {
+		markets.requireAsset(asset);
+		const userBalance = balances.get(userId) ?? {};
+		balances.set(userId, userBalance);
+		const assetBalance = ensureAssetBalance(userBalance, asset);
+		assetBalance.available += amount;
 
 		emitBalanceChanged(
 			userId,
-			market.quoteAsset,
-			-lockAmount,
-			lockAmount,
-			"order.locked",
-			id,
-			symbol,
+			asset,
+			amount,
+			0n,
+			meta?.reason ?? "deposited",
+			meta?.referenceId ?? null,
 		);
+		return { [asset]: copyBalance(assetBalance) };
+	}
 
-		return {
-			asset: market.quoteAsset,
-			locked: lockAmount,
-		};
-	} else {
+	function initialize(userId: string, asset: string, amount: bigint) {
+		markets.requireAsset(asset);
+		if (!balances.has(userId)) {
+			balances.set(userId, { [asset]: { available: amount, locked: 0n } });
+			emitBalanceChanged(userId, asset, amount, 0n, "initialized");
+		}
+		return copyUserBalance(balances.get(userId)!);
+	}
+
+	function get(userId: string, asset?: string): UserBalance {
+		const userBalance = copyUserBalance(getUserBalance(userId));
+		return asset ? (userBalance[asset] ? { [asset]: userBalance[asset] } : {}) : userBalance;
+	}
+
+	function credit(creditId: string, userId: string, asset: string, amount: bigint) {
+		if (appliedCredits.has(creditId)) {
+			return { applied: false, balance: get(userId, asset) };
+		}
+
+		deposit(userId, asset, amount, { reason: "credited", referenceId: creditId });
+		appliedCredits.add(creditId);
+
+		return { applied: true, balance: get(userId, asset) };
+	}
+
+	function lock(order: CreateOrderInput) {
+		const { id, userId, side, type, symbol, price, qty } = order;
+		const market = markets.get(symbol);
+		const userBalance = getUserBalance(userId);
+		let locked: bigint;
+
+		if (side === "BUY") {
+			const quote = userBalance[market.quoteAsset];
+			const scale = qtyScale(market.qtyPrecision);
+
+			if (type === "LIMIT") {
+				if (price == null) throw new Error("LIMIT order must have price");
+				locked = (price * qty) / scale;
+			} else {
+				const bestAsk = orderbook.getBestPrice(symbol, "BUY");
+				if (bestAsk == null) throw new Error("No liquidity");
+
+				let remainingQty = qty;
+				locked = 0n;
+
+				for (const askPrice of orderbook.listPrices(symbol, "asks")) {
+					const level = orderbook.getLevel(symbol, "asks", askPrice);
+					if (!level) continue;
+
+					for (const restingOrder of level.orders) {
+						const availableQty = restingOrder.qty - restingOrder.filledQty;
+						const fillQty = remainingQty < availableQty ? remainingQty : availableQty;
+						locked += (askPrice * fillQty) / scale;
+						remainingQty -= fillQty;
+						if (remainingQty === 0n) break;
+					}
+					if (remainingQty === 0n) break;
+				}
+			}
+
+			if (!quote || quote.available < locked) throw new Error("Insufficient balance");
+			quote.available -= locked;
+			quote.locked += locked;
+
+			emitBalanceChanged(userId, market.quoteAsset, -locked, locked, "order.locked", id, symbol);
+
+			return { asset: market.quoteAsset, locked };
+		}
+
 		const base = userBalance[market.baseAsset];
-		if (type === "MARKET" && market.bestBid == null) {
+		if (type === "MARKET" && orderbook.getBestPrice(symbol, "SELL") == null) {
 			throw new Error("No liquidity");
 		}
-
-		if (!base || base.available < qty) {
-			throw new Error("Insufficient balance");
-		}
+		if (!base || base.available < qty) throw new Error("Insufficient balance");
 
 		base.available -= qty;
 		base.locked += qty;
-
 		emitBalanceChanged(userId, market.baseAsset, -qty, qty, "order.locked", id, symbol);
 
 		return { asset: market.baseAsset, locked: qty };
 	}
-}
 
-export function settleFills(fills: Fill[]): SettleResult[] {
-	const results: SettleResult[] = [];
+	function settleFills(fills: Fill[]) {
+		for (const fill of fills) {
+			const market = markets.get(fill.symbol);
+			const buyerBalance = getUserBalance(fill.buyerId);
+			const sellerBalance = getUserBalance(fill.sellerId);
 
-	for (const fill of fills) {
-		const { buyerId, sellerId, qty, price, symbol } = fill;
+			const buyerQuote = getAssetBalance(buyerBalance, market.quoteAsset);
+			const sellerQuote = ensureAssetBalance(sellerBalance, market.quoteAsset);
+			const buyerBase = ensureAssetBalance(buyerBalance, market.baseAsset);
+			const sellerBase = getAssetBalance(sellerBalance, market.baseAsset);
 
-		const market = getMarket(symbol);
+			const cost = (fill.qty * fill.price) / qtyScale(market.qtyPrecision);
 
-		const buyerBalance = getUserBalance(buyerId);
-		const sellerBalance = getUserBalance(sellerId);
+			buyerQuote.locked -= cost;
+			sellerQuote.available += cost;
+			sellerBase.locked -= fill.qty;
+			buyerBase.available += fill.qty;
 
-		const buyerQuote = getAssetBalance(buyerBalance, market.quoteAsset);
-		const sellerQuote = ensureAssetBalance(sellerBalance, market.quoteAsset);
-
-		const buyerBase = ensureAssetBalance(buyerBalance, market.baseAsset);
-		const sellerBase = getAssetBalance(sellerBalance, market.baseAsset);
-
-		const scale = qtyScale(market.qtyPrecision);
-		const cost = (qty * price) / scale;
-
-		buyerQuote.locked -= cost;
-		sellerQuote.available += cost;
-
-		sellerBase.locked -= qty;
-		buyerBase.available += qty;
-
-		emitBalanceChanged(buyerId, market.quoteAsset, 0n, -cost, "fill.settled", fill.id, symbol);
-		emitBalanceChanged(buyerId, market.baseAsset, qty, 0n, "fill.settled", fill.id, symbol);
-		emitBalanceChanged(sellerId, market.quoteAsset, cost, 0n, "fill.settled", fill.id, symbol);
-		emitBalanceChanged(sellerId, market.baseAsset, 0n, -qty, "fill.settled", fill.id, symbol);
-
-		results.push({
-			id: fill.id,
-			cost,
-			quoteAsset: market.quoteAsset,
-			baseAsset: market.baseAsset,
-		});
+			emitBalanceChanged(
+				fill.buyerId,
+				market.quoteAsset,
+				0n,
+				-cost,
+				"fill.settled",
+				fill.id,
+				fill.symbol,
+			);
+			emitBalanceChanged(
+				fill.buyerId,
+				market.baseAsset,
+				fill.qty,
+				0n,
+				"fill.settled",
+				fill.id,
+				fill.symbol,
+			);
+			emitBalanceChanged(
+				fill.sellerId,
+				market.quoteAsset,
+				cost,
+				0n,
+				"fill.settled",
+				fill.id,
+				fill.symbol,
+			);
+			emitBalanceChanged(
+				fill.sellerId,
+				market.baseAsset,
+				0n,
+				-fill.qty,
+				"fill.settled",
+				fill.id,
+				fill.symbol,
+			);
+		}
 	}
 
-	return results;
-}
+	function release(order: InternalOrder) {
+		const { id, side, symbol, qty, filledQty, lockedAmount, spentAmount } = order;
+		const market = markets.get(symbol);
+		const userBalance = getUserBalance(order.userId);
 
-export function releaseBalance(order: InternalOrder): ReleaseResult {
-	const { id, side, symbol, qty, filledQty, lockedAmount, spentAmount } = order;
+		if (side === "BUY") {
+			const quote = getAssetBalance(userBalance, market.quoteAsset);
+			const remaining = lockedAmount! - spentAmount;
 
-	const market = getMarket(symbol);
-	const userBalance = getUserBalance(order.userId);
+			if (remaining < 0) throw new Error("Invalid remaining amount");
+			if (quote.locked < remaining) throw new Error("Insufficient Locked Balance");
+			if (remaining === 0n) return { asset: market.quoteAsset, released: 0n };
 
-	if (side === "BUY") {
-		const quote = getAssetBalance(userBalance, market.quoteAsset);
-		const remaining = lockedAmount! - spentAmount;
+			quote.locked -= remaining;
+			quote.available += remaining;
 
-		if (remaining < 0) throw new Error("Invalid remaining amount");
-		if (quote.locked < remaining) throw new Error("Insufficient Locked Balance");
-		if (remaining === 0n) return { asset: market.quoteAsset, released: 0n };
+			emitBalanceChanged(
+				order.userId,
+				market.quoteAsset,
+				remaining,
+				-remaining,
+				"order.released",
+				id,
+				symbol,
+			);
+			return { asset: market.quoteAsset, released: remaining };
+		}
 
-		quote.locked -= remaining;
-		quote.available += remaining;
-
-		emitBalanceChanged(
-			order.userId,
-			market.quoteAsset,
-			remaining,
-			-remaining,
-			"order.released",
-			id,
-			symbol,
-		);
-
-		return { asset: market.quoteAsset, released: remaining };
-	} else {
 		const base = getAssetBalance(userBalance, market.baseAsset);
 		const remainingQty = qty - filledQty;
 
@@ -298,7 +280,36 @@ export function releaseBalance(order: InternalOrder): ReleaseResult {
 			id,
 			symbol,
 		);
-
 		return { asset: market.baseAsset, released: remainingQty };
 	}
+
+	return {
+		deposit,
+		initialize,
+		credit,
+		lock,
+		settleFills,
+		release,
+		get,
+		list(): Record<string, UserBalance> {
+			return Object.fromEntries(
+				[...balances.entries()].map(([userId, value]) => [userId, copyUserBalance(value)]),
+			);
+		},
+		setBalance(userId: string, asset: string, value: Balance | null) {
+			const userBalance = balances.get(userId) ?? {};
+			balances.set(userId, userBalance);
+			if (value === null) delete userBalance[asset];
+			else userBalance[asset] = copyBalance(value);
+		},
+		hasAppliedCredit(creditId: string) {
+			return appliedCredits.has(creditId);
+		},
+		reset() {
+			balances.clear();
+			appliedCredits.clear();
+		},
+	};
 }
+
+export type BalancesModule = ReturnType<typeof createBalances>;

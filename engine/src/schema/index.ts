@@ -1,5 +1,4 @@
 import z from "zod";
-import { getRecentTradesLimit } from "../store";
 
 export const orderPayloadSchema = z.discriminatedUnion("type", [
 	z.object({
@@ -33,10 +32,6 @@ export const userPayloadSchema = z.object({
 export const orderIdPayloadSchema = z.object({
 	userId: z.string().trim().min(1, "userId is required"),
 	id: z.string().trim().min(1, "id is required"),
-});
-
-export const tradesPayloadSchema = symbolPayloadSchema.extend({
-	limit: z.coerce.number().positive().max(getRecentTradesLimit()).optional(),
 });
 
 export const balancePayloadSchema = userPayloadSchema.extend({

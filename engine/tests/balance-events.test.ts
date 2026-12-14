@@ -1,20 +1,19 @@
-import { afterAll, beforeEach, expect, test } from "bun:test";
-import { onEvent } from "../src/core/eventBus";
-import { addBalance, applyCredit } from "../src/modules/balance";
+import { beforeEach, expect, test } from "bun:test";
 import type { BalanceChangedEvent } from "../src/types/event";
-import { cancelOrder, placeOrder, resetState } from "./utils";
+import { cancelOrder, createTestEngine, placeOrder } from "./utils";
+import type { Engine } from "../src";
 
+let engine: Engine;
 const events: BalanceChangedEvent[] = [];
-
-const unsubscribe = onEvent("balance.changed", (event) => {
-	if (event.type === "balance.changed") events.push(event);
-});
-
-afterAll(unsubscribe);
+let unsubscribe: () => void;
 
 beforeEach(() => {
-	resetState();
+	engine = createTestEngine();
 	events.length = 0;
+	unsubscribe?.();
+	unsubscribe = engine.events.on("balance.changed", (event) => {
+		if (event.type === "balance.changed") events.push(event);
+	});
 });
 
 function balanceEvents(reason: BalanceChangedEvent["reason"]) {
@@ -22,7 +21,7 @@ function balanceEvents(reason: BalanceChangedEvent["reason"]) {
 }
 
 test("a deposit emits a balance.changed event", () => {
-	addBalance("1", "USD", 500n);
+	engine.balances.deposit("1", "USD", 500n);
 
 	expect(balanceEvents("deposited")).toEqual([
 		expect.objectContaining({
@@ -37,8 +36,8 @@ test("a deposit emits a balance.changed event", () => {
 	]);
 });
 
-test("a daily credit references the credit id", async () => {
-	applyCredit("credit-1", "1", "USD", 250n);
+test("a daily credit references the credit id", () => {
+	engine.balances.credit("credit-1", "1", "USD", 250n);
 
 	expect(balanceEvents("credited")).toEqual([
 		expect.objectContaining({
@@ -50,8 +49,8 @@ test("a daily credit references the credit id", async () => {
 	]);
 });
 
-test("locking an order references the order", async () => {
-	await placeOrder({
+test("locking an order references the order", () => {
+	placeOrder(engine, {
 		id: "order-1",
 		userId: "1",
 		side: "BUY",
@@ -73,8 +72,8 @@ test("locking an order references the order", async () => {
 	]);
 });
 
-test("cancelling an order emits the release event", async () => {
-	const order = await placeOrder({
+test("cancelling an order emits the release event", () => {
+	const order = placeOrder(engine, {
 		id: "order-2",
 		userId: "1",
 		side: "BUY",
@@ -85,7 +84,7 @@ test("cancelling an order emits the release event", async () => {
 	});
 
 	events.length = 0;
-	await cancelOrder("1", order.id);
+	cancelOrder(engine, "1", order.id);
 
 	expect(balanceEvents("order.released")).toEqual([
 		expect.objectContaining({
@@ -98,8 +97,8 @@ test("cancelling an order emits the release event", async () => {
 	]);
 });
 
-test("a fill emits one balance event per side and asset", async () => {
-	await placeOrder({
+test("a fill emits one balance event per side and asset", () => {
+	placeOrder(engine, {
 		id: "sell-order",
 		userId: "1",
 		side: "SELL",
@@ -111,7 +110,7 @@ test("a fill emits one balance event per side and asset", async () => {
 
 	events.length = 0;
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: "buy-order",
 		userId: "2",
 		side: "BUY",

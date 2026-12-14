@@ -1,13 +1,15 @@
 import { beforeEach, expect, test } from "bun:test";
-import { placeOrder, resetState } from "./utils";
-import { getDepth } from "../src/modules/orderbook";
+import { createTestEngine, placeOrder } from "./utils";
+import type { Engine } from "../src";
+
+let engine: Engine;
 
 beforeEach(() => {
-	resetState();
+	engine = createTestEngine();
 });
 
 test("limit buy order does not match", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -17,7 +19,7 @@ test("limit buy order does not match", async () => {
 		qty: 50000n,
 	});
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -27,7 +29,7 @@ test("limit buy order does not match", async () => {
 		qty: 50000n,
 	});
 
-	const depth = await getDepth("BTC_USD");
+	const depth = engine.orderbook.getDepth("BTC_USD");
 
 	expect(result).toMatchObject({
 		status: "OPEN",
@@ -54,7 +56,7 @@ test("limit buy order does not match", async () => {
 });
 
 test("limit buy order matches best ask", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -64,7 +66,7 @@ test("limit buy order matches best ask", async () => {
 		qty: 50000n,
 	});
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -82,7 +84,7 @@ test("limit buy order matches best ask", async () => {
 });
 
 test("limit buy order has better price than best ask", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -92,7 +94,7 @@ test("limit buy order has better price than best ask", async () => {
 		qty: 50000n,
 	});
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -110,7 +112,7 @@ test("limit buy order has better price than best ask", async () => {
 });
 
 test("limit sell order does not match", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -120,7 +122,7 @@ test("limit sell order does not match", async () => {
 		qty: 50000n,
 	});
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "SELL",
@@ -139,7 +141,7 @@ test("limit sell order does not match", async () => {
 });
 
 test("limit sell order has better price than best bid", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "BUY",
@@ -149,7 +151,7 @@ test("limit sell order has better price than best bid", async () => {
 		qty: 50000n,
 	});
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "SELL",
@@ -167,7 +169,7 @@ test("limit sell order has better price than best bid", async () => {
 });
 
 test("partial fill for limit order", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -177,7 +179,7 @@ test("partial fill for limit order", async () => {
 		qty: 30000n,
 	});
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -187,7 +189,7 @@ test("partial fill for limit order", async () => {
 		qty: 100000n,
 	});
 
-	const depth = await getDepth("BTC_USD");
+	const depth = engine.orderbook.getDepth("BTC_USD");
 
 	expect(result).toMatchObject({
 		status: "PARTIALLY_FILLED",
@@ -208,7 +210,7 @@ test("partial fill for limit order", async () => {
 });
 
 test("match multiple price levels", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -217,7 +219,7 @@ test("match multiple price levels", async () => {
 		price: 10000n,
 		qty: 20000n,
 	});
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -226,7 +228,7 @@ test("match multiple price levels", async () => {
 		price: 11000n,
 		qty: 30000n,
 	});
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -236,7 +238,7 @@ test("match multiple price levels", async () => {
 		qty: 50000n,
 	});
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -254,7 +256,7 @@ test("match multiple price levels", async () => {
 });
 
 test("limit buy orders should not cross above allowed price", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -263,7 +265,7 @@ test("limit buy orders should not cross above allowed price", async () => {
 		price: 10000n,
 		qty: 20000n,
 	});
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -272,7 +274,7 @@ test("limit buy orders should not cross above allowed price", async () => {
 		price: 11000n,
 		qty: 30000n,
 	});
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -282,7 +284,7 @@ test("limit buy orders should not cross above allowed price", async () => {
 		qty: 50000n,
 	});
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -292,7 +294,7 @@ test("limit buy orders should not cross above allowed price", async () => {
 		qty: 100000n,
 	});
 
-	const depth = await getDepth("BTC_USD");
+	const depth = engine.orderbook.getDepth("BTC_USD");
 
 	expect(result).toMatchObject({
 		status: "PARTIALLY_FILLED",
@@ -318,7 +320,7 @@ test("limit buy orders should not cross above allowed price", async () => {
 });
 
 test("market buy order fully filled", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -328,7 +330,7 @@ test("market buy order fully filled", async () => {
 		qty: 50000n,
 	});
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -346,7 +348,7 @@ test("market buy order fully filled", async () => {
 });
 
 test("market buy order partially filled", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -356,7 +358,7 @@ test("market buy order partially filled", async () => {
 		qty: 20000n,
 	});
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -373,9 +375,9 @@ test("market buy order partially filled", async () => {
 	});
 });
 
-test("market order with empty book", async () => {
-	await expect(
-		placeOrder({
+test("market order with empty book", () => {
+	expect(() =>
+		placeOrder(engine, {
 			id: crypto.randomUUID(),
 			userId: "2",
 			side: "BUY",
@@ -384,11 +386,11 @@ test("market order with empty book", async () => {
 			price: null,
 			qty: 50000n,
 		}),
-	).rejects.toThrow("No liquidity");
+	).toThrow("No liquidity");
 });
 
 test("market buy order consumes first seller at price level", async () => {
-	const firstOrder = await placeOrder({
+	const firstOrder = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -397,7 +399,7 @@ test("market buy order consumes first seller at price level", async () => {
 		price: 10000n,
 		qty: 50000n,
 	});
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -407,7 +409,7 @@ test("market buy order consumes first seller at price level", async () => {
 		qty: 50000n,
 	});
 
-	const result = await placeOrder({
+	const result = placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",

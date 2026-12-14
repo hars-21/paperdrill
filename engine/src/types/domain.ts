@@ -12,6 +12,14 @@ export interface Balance {
 	locked: bigint;
 }
 
+export interface MarketMetadata {
+	symbol: string;
+	baseAsset: string;
+	quoteAsset: string;
+	pricePrecision: number;
+	qtyPrecision: number;
+}
+
 export interface InternalOrder {
 	id: string;
 	userId: string;
@@ -76,27 +84,7 @@ export interface PriceLevel {
 	orders: RestingOrder[];
 }
 
-export interface Market {
-	baseAsset: string;
-	quoteAsset: string;
-
-	pricePrecision: number;
-	qtyPrecision: number;
-
-	bestBid: bigint | null;
-	bestAsk: bigint | null;
-
-	bids: Map<bigint, PriceLevel>;
-	asks: Map<bigint, PriceLevel>;
-}
-
 export interface DepthLevel {
 	price: string;
 	qty: string;
-}
-
-export interface Depth {
-	symbol: string;
-	bids: DepthLevel[];
-	asks: DepthLevel[];
 }

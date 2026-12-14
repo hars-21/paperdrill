@@ -1,20 +1,21 @@
 import { beforeEach, expect, test } from "bun:test";
-import { getTradesHandler } from "../src/handlers/getTrades";
-import { getRecentTradesLimit, setRecentTradesLimit } from "../src/store";
-import { placeOrder, resetState } from "./utils";
+import { createTestEngine, placeOrder } from "./utils";
+import type { Engine } from "../src";
+
+let engine: Engine;
 
 beforeEach(() => {
-	resetState();
+	engine = createTestEngine();
 });
 
 test("no trades initially", async () => {
-	const result = await getTradesHandler({ symbol: "BTC_USD" });
+	const result = engine.trades.list("BTC_USD");
 
 	expect(result).toHaveLength(0);
 });
 
 test("trades returned newest first", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -24,7 +25,7 @@ test("trades returned newest first", async () => {
 		qty: 50000n,
 	});
 
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -34,7 +35,7 @@ test("trades returned newest first", async () => {
 		qty: 20000n,
 	});
 
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -44,7 +45,7 @@ test("trades returned newest first", async () => {
 		qty: 30000n,
 	});
 
-	const result = await getTradesHandler({ symbol: "BTC_USD" });
+	const result = engine.trades.list("BTC_USD");
 
 	expect(result).toHaveLength(2);
 	expect(result[0]).toMatchObject({ price: 10000n, qty: 30000n });
@@ -52,7 +53,7 @@ test("trades returned newest first", async () => {
 });
 
 test("repeated reads return trades in the same order", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -62,7 +63,7 @@ test("repeated reads return trades in the same order", async () => {
 		qty: 50000n,
 	});
 
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -72,7 +73,7 @@ test("repeated reads return trades in the same order", async () => {
 		qty: 20000n,
 	});
 
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -82,15 +83,15 @@ test("repeated reads return trades in the same order", async () => {
 		qty: 30000n,
 	});
 
-	const firstRead = await getTradesHandler({ symbol: "BTC_USD" });
-	const secondRead = await getTradesHandler({ symbol: "BTC_USD" });
+	const firstRead = engine.trades.list("BTC_USD");
+	const secondRead = engine.trades.list("BTC_USD");
 
 	expect(firstRead.map((trade) => trade.id)).toEqual(secondRead.map((trade) => trade.id));
 	expect(secondRead.map((trade) => trade.qty)).toEqual([30000n, 20000n]);
 });
 
 test("limit returns most recent trades", async () => {
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "1",
 		side: "SELL",
@@ -100,7 +101,7 @@ test("limit returns most recent trades", async () => {
 		qty: 50000n,
 	});
 
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -110,7 +111,7 @@ test("limit returns most recent trades", async () => {
 		qty: 10000n,
 	});
 
-	await placeOrder({
+	placeOrder(engine, {
 		id: crypto.randomUUID(),
 		userId: "2",
 		side: "BUY",
@@ -120,24 +121,24 @@ test("limit returns most recent trades", async () => {
 		qty: 20000n,
 	});
 
-	const result = await getTradesHandler({ symbol: "BTC_USD", limit: "1" });
+	const result = engine.trades.list("BTC_USD", 1);
 
 	expect(result).toHaveLength(1);
 	expect(result[0]).toMatchObject({ qty: 20000n });
 });
 
 test("limit above buffer cap rejected", () => {
-	expect(
-		getTradesHandler({ symbol: "BTC_USD", limit: getRecentTradesLimit() + 1 }),
-	).rejects.toThrow();
+	expect(() => engine.trades.list("BTC_USD", engine.trades.getLimit() + 1)).toThrow(
+		"Invalid trade limit",
+	);
 });
 
 test("trade history keeps only the newest trades within its limit", async () => {
-	const original = getRecentTradesLimit();
-	setRecentTradesLimit(3);
+	const original = engine.trades.getLimit();
+	engine.trades.setLimit(3);
 
 	try {
-		await placeOrder({
+		placeOrder(engine, {
 			id: crypto.randomUUID(),
 			userId: "1",
 			side: "SELL",
@@ -149,7 +150,7 @@ test("trade history keeps only the newest trades within its limit", async () => 
 
 		const tradeIds: string[] = [];
 		for (let i = 0; i < 5; i++) {
-			const order = await placeOrder({
+			const order = placeOrder(engine, {
 				id: crypto.randomUUID(),
 				userId: "2",
 				side: "BUY",
@@ -161,9 +162,9 @@ test("trade history keeps only the newest trades within its limit", async () => 
 			tradeIds.push(order.fills[0]!.id);
 		}
 
-		const result = await getTradesHandler({ symbol: "BTC_USD" });
+		const result = engine.trades.list("BTC_USD");
 		expect(result.map((trade) => trade.id)).toEqual(tradeIds.slice(2).reverse());
 	} finally {
-		setRecentTradesLimit(original);
+		engine.trades.setLimit(original);
 	}
 });

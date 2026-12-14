@@ -1,48 +1,41 @@
-import { ASSETS, BALANCES, ORDERBOOK, RECENT_TRADES, resetState as clearState } from "../src/store";
-import { createOrderHandler } from "../src/handlers/createOrder";
-import { cancelOrderHandler } from "../src/handlers/cancelOrder";
+import { createEngine, type Engine } from "../src";
 
-export function resetState() {
-	clearState();
-	ASSETS.add("BTC");
-	ASSETS.add("USD");
+export function createTestEngine(): Engine {
+	const engine = createEngine({
+		markets: [
+			{
+				symbol: "BTC_USD",
+				baseAsset: "BTC",
+				quoteAsset: "USD",
+				pricePrecision: 2,
+				qtyPrecision: 4,
+			},
+		],
+	});
 
-	ORDERBOOK.BTC_USD = {
-		baseAsset: "BTC",
-		quoteAsset: "USD",
-		pricePrecision: 2,
-		qtyPrecision: 4,
-		bestBid: null,
-		bestAsk: null,
-		bids: new Map(),
-		asks: new Map(),
-	};
+	for (const userId of ["1", "2"]) {
+		engine.balances.setBalance(userId, "USD", { available: 1_000_000n, locked: 0n });
+		engine.balances.setBalance(userId, "BTC", { available: 1_000_000n, locked: 0n });
+	}
 
-	BALANCES["1"] = {
-		USD: { available: 1000000n, locked: 0n },
-		BTC: { available: 1000000n, locked: 0n },
-	};
-
-	BALANCES["2"] = {
-		USD: { available: 1000000n, locked: 0n },
-		BTC: { available: 1000000n, locked: 0n },
-	};
-
-	RECENT_TRADES.BTC_USD = [];
+	return engine;
 }
 
-export async function placeOrder(input: {
-	id: string;
-	userId: string;
-	side: "BUY" | "SELL";
-	type: "LIMIT" | "MARKET";
-	symbol: string;
-	price: bigint | null;
-	qty: bigint;
-}) {
-	return createOrderHandler(input);
+export function placeOrder(
+	engine: Engine,
+	input: {
+		id: string;
+		userId: string;
+		side: "BUY" | "SELL";
+		type: "LIMIT" | "MARKET";
+		symbol: string;
+		price: bigint | null;
+		qty: bigint;
+	},
+) {
+	return engine.orders.submit(input);
 }
 
-export async function cancelOrder(userId: string, id: string) {
-	return cancelOrderHandler({ userId, id });
+export function cancelOrder(engine: Engine, userId: string, id: string) {
+	return engine.orders.cancel(userId, id);
 }

@@ -1,37 +1,45 @@
-import { ASSETS, ORDERBOOK } from "../store";
-import type { Market } from "../types/domain";
+import type { MarketMetadata } from "../types/domain";
 
-export interface MarketMetadata {
-	symbol: string;
-	baseAsset: string;
-	quoteAsset: string;
-	pricePrecision: number;
-	qtyPrecision: number;
-}
+export function createMarkets() {
+	const markets = new Map<string, MarketMetadata>();
+	const assets = new Set<string>();
 
-export function initMarkets(markets: MarketMetadata[]) {
-	for (const key of Object.keys(ORDERBOOK)) delete ORDERBOOK[key];
-	ASSETS.clear();
+	function configure(metadata: MarketMetadata[]) {
+		markets.clear();
+		assets.clear();
 
-	for (const metadata of markets) {
-		ORDERBOOK[metadata.symbol] = {
-			baseAsset: metadata.baseAsset,
-			quoteAsset: metadata.quoteAsset,
-			pricePrecision: metadata.pricePrecision,
-			qtyPrecision: metadata.qtyPrecision,
-			bestBid: null,
-			bestAsk: null,
-			bids: new Map(),
-			asks: new Map(),
-		};
-
-		ASSETS.add(metadata.baseAsset);
-		ASSETS.add(metadata.quoteAsset);
+		for (const item of metadata) {
+			markets.set(item.symbol, item);
+			assets.add(item.baseAsset);
+			assets.add(item.quoteAsset);
+		}
 	}
+
+	function get(symbol: string): MarketMetadata {
+		const market = markets.get(symbol);
+		if (!market) throw new Error(`Unknown market: ${symbol}`);
+		return market;
+	}
+
+	function requireAsset(asset: string) {
+		if (!assets.has(asset)) throw new Error(`Unknown asset: ${asset}`);
+	}
+
+	return {
+		configure,
+		get,
+		requireAsset,
+		hasAsset(asset: string) {
+			return assets.has(asset);
+		},
+		list(): readonly MarketMetadata[] {
+			return [...markets.values()];
+		},
+		reset() {
+			markets.clear();
+			assets.clear();
+		},
+	};
 }
 
-export function getMarket(symbol: string): Market {
-	const market = ORDERBOOK[symbol];
-	if (!market) throw new Error(`Unknown market: ${symbol}`);
-	return market;
-}
+export type MarketsModule = ReturnType<typeof createMarkets>;
