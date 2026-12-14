@@ -1,9 +1,7 @@
-import { pool } from "../db";
 import { ASSETS, ORDERBOOK } from "../store";
 import type { Market } from "../types/domain";
-import { logger } from "../util/logger";
 
-interface MarketMetadata {
+export interface MarketMetadata {
 	symbol: string;
 	baseAsset: string;
 	quoteAsset: string;
@@ -11,8 +9,9 @@ interface MarketMetadata {
 	qtyPrecision: number;
 }
 
-function applyMarkets(markets: MarketMetadata[]) {
+export function initMarkets(markets: MarketMetadata[]) {
 	for (const key of Object.keys(ORDERBOOK)) delete ORDERBOOK[key];
+	ASSETS.clear();
 
 	for (const metadata of markets) {
 		ORDERBOOK[metadata.symbol] = {
@@ -28,32 +27,6 @@ function applyMarkets(markets: MarketMetadata[]) {
 
 		ASSETS.add(metadata.baseAsset);
 		ASSETS.add(metadata.quoteAsset);
-	}
-
-	logger.info(`Loaded ${markets.length} markets from database`);
-}
-
-export async function initMarkets() {
-	const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-	while (true) {
-		try {
-			const { rows } = await pool.query<MarketMetadata>(
-				`SELECT symbol, "baseAsset", "quoteAsset", "pricePrecision", "qtyPrecision" FROM "Market"`,
-			);
-
-			if (rows.length === 0) {
-				logger.warn("No markets found in database, retrying in 5 seconds...");
-				await wait(5000);
-				continue;
-			}
-
-			applyMarkets(rows);
-			break;
-		} catch (err) {
-			logger.error("Failed to load markets from database", err);
-			await wait(5000);
-		}
 	}
 }
 

@@ -1,5 +1,5 @@
+import { nextDepthUpdateId } from "../store";
 import type { EngineEvent } from "../types/event";
-import { logger } from "../util/logger";
 
 type EventHandler = (event: EngineEvent) => void | Promise<void>;
 
@@ -32,16 +32,17 @@ function runHandlers(handlers: EventHandler[], event: EngineEvent) {
 			const result = handler(event);
 			if (result instanceof Promise) {
 				result.catch((err) => {
-					logger.error(`Event handler error for ${event.type}`, err);
+					console.error(`Event handler error for ${event.type}`, err);
 				});
 			}
 		} catch (err) {
-			logger.error(`Event handler error for ${event.type}`, err);
+			console.error(`Event handler error for ${event.type}`, err);
 		}
 	}
 }
 
 export function emitEvent(event: EngineEvent) {
+	if (event.type === "depth.changed") nextDepthUpdateId();
 	runHandlers(listeners.get(event.type) ?? [], event);
 	runHandlers(anyListeners, event);
 }

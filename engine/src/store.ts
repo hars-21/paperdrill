@@ -1,5 +1,14 @@
 import type { Fill, InternalOrder, Market, OrderStatus, UserBalance } from "./types/domain";
-import { config } from "./config";
+
+let recentTradesLimit = 50;
+
+export function getRecentTradesLimit() {
+	return recentTradesLimit;
+}
+
+export function setRecentTradesLimit(limit: number) {
+	recentTradesLimit = limit;
+}
 
 // --- In-memory state ---
 /*
@@ -29,6 +38,21 @@ import { config } from "./config";
 export const BALANCES: Record<string, UserBalance> = {};
 export const ASSETS = new Set<string>();
 export const APPLIED_CREDITS = new Set<string>();
+
+let DEPTH_UPDATE_ID = 0;
+
+export function getDepthUpdateId() {
+	return DEPTH_UPDATE_ID;
+}
+
+export function nextDepthUpdateId() {
+	DEPTH_UPDATE_ID += 1;
+	return DEPTH_UPDATE_ID;
+}
+
+export function setDepthUpdateId(value: number) {
+	DEPTH_UPDATE_ID = value;
+}
 
 /*
 	ORDERBOOK = {
@@ -108,7 +132,18 @@ export function recordFill(fill: Fill) {
 	const trades = (RECENT_TRADES[fill.symbol] ??= []);
 	trades.push(fill);
 
-	if (trades.length > config.recentTradesLimit) {
-		trades.splice(0, trades.length - config.recentTradesLimit);
+	if (trades.length > recentTradesLimit) {
+		trades.splice(0, trades.length - recentTradesLimit);
 	}
+}
+
+export function resetState() {
+	for (const symbol of Object.keys(ORDERBOOK)) delete ORDERBOOK[symbol];
+	for (const symbol of Object.keys(RECENT_TRADES)) delete RECENT_TRADES[symbol];
+	for (const userId of Object.keys(BALANCES)) delete BALANCES[userId];
+	APPLIED_CREDITS.clear();
+	ASSETS.clear();
+	ORDERS.clear();
+	ARCHIVED_ORDERS.clear();
+	DEPTH_UPDATE_ID = 0;
 }

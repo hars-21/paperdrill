@@ -1,23 +1,4 @@
-import type { DepthLevel, Fill, OrderRecord } from "./domain";
-
-export type PublishEventMessage =
-	| {
-			event: "depth";
-			symbol: string;
-			asks: DepthLevel[];
-			bids: DepthLevel[];
-			lastUpdateId: number;
-			timestamp: number;
-	  }
-	| {
-			event: "trade";
-			id: string;
-			symbol: string;
-			price: string;
-			qty: string;
-			maker: boolean;
-			timestamp: number;
-	  };
+import type { Fill, OrderRecord } from "./domain";
 
 export interface OrderEvent {
 	type: "order.created" | "order.filled" | "order.partially_filled" | "order.cancelled";
@@ -60,13 +41,3 @@ export interface BalanceChangedEvent {
 }
 
 export type EngineEvent = OrderEvent | FillEvent | DepthEvent | BalanceChangedEvent;
-
-export const ENGINE_EVENT_VERSION = 1;
-
-export interface EngineEventRecord {
-	id: string;
-	type: EngineEvent["type"];
-	version: number;
-	occurredAt: number;
-	event: EngineEvent;
-}

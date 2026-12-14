@@ -1,21 +1,9 @@
-import {
-	APPLIED_CREDITS,
-	ASSETS,
-	BALANCES,
-	ORDERBOOK,
-	ORDERS,
-	ARCHIVED_ORDERS,
-	RECENT_TRADES,
-} from "../src/store";
+import { ASSETS, BALANCES, ORDERBOOK, RECENT_TRADES, resetState as clearState } from "../src/store";
 import { createOrderHandler } from "../src/handlers/createOrder";
 import { cancelOrderHandler } from "../src/handlers/cancelOrder";
 
 export function resetState() {
-	for (const symbol of Object.keys(ORDERBOOK)) delete ORDERBOOK[symbol];
-	for (const symbol of Object.keys(RECENT_TRADES)) delete RECENT_TRADES[symbol];
-	for (const userId of Object.keys(BALANCES)) delete BALANCES[userId];
-	APPLIED_CREDITS.clear();
-	ASSETS.clear();
+	clearState();
 	ASSETS.add("BTC");
 	ASSETS.add("USD");
 
@@ -40,9 +28,7 @@ export function resetState() {
 		BTC: { available: 1000000n, locked: 0n },
 	};
 
-	ORDERS.clear();
 	RECENT_TRADES.BTC_USD = [];
-	ARCHIVED_ORDERS.clear();
 }
 
 export async function placeOrder(input: {

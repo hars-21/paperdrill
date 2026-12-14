@@ -10,16 +10,7 @@ export type EngineCommandType =
 	| "create_deposit"
 	| "initialize_balance";
 
-export interface EngineRequest {
-	correlationId: string;
-	responseQueue: string;
+export interface EngineCommand {
 	type: EngineCommandType;
 	payload: Record<string, unknown>;
-}
-
-export interface EngineResponse {
-	correlationId: string;
-	success: boolean;
-	data?: unknown;
-	error?: string;
 }

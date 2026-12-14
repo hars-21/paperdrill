@@ -1,5 +1,5 @@
-import { getLastUpdateId } from "../redis/publish";
 import type { InternalOrder, RestingOrder } from "../types/domain";
+import { getDepthUpdateId } from "../store";
 import { getMarket } from "./market";
 
 export interface DepthChange {
@@ -82,7 +82,7 @@ export function removeOrderFromBook(order: InternalOrder): DepthChange | null {
 	return { symbol, side: marketSide, price, qty: priceLevel.totalQty };
 }
 
-export async function getDepth(symbol: string) {
+export function getDepth(symbol: string) {
 	const market = getMarket(symbol);
 
 	const bids = [...market.bids.entries()]
@@ -99,7 +99,7 @@ export async function getDepth(symbol: string) {
 		symbol,
 		bids,
 		asks,
-		lastUpdateId: await getLastUpdateId(),
+		lastUpdateId: getDepthUpdateId(),
 		timestamp: Date.now(),
 	};
 }

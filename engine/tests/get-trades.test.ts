@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { getTradesHandler } from "../src/handlers/getTrades";
-import { config } from "../src/config";
+import { getRecentTradesLimit, setRecentTradesLimit } from "../src/store";
 import { placeOrder, resetState } from "./utils";
 
 beforeEach(() => {
@@ -128,13 +128,13 @@ test("limit returns most recent trades", async () => {
 
 test("limit above buffer cap rejected", () => {
 	expect(
-		getTradesHandler({ symbol: "BTC_USD", limit: config.recentTradesLimit + 1 }),
+		getTradesHandler({ symbol: "BTC_USD", limit: getRecentTradesLimit() + 1 }),
 	).rejects.toThrow();
 });
 
 test("trade history keeps only the newest trades within its limit", async () => {
-	const original = config.recentTradesLimit;
-	config.recentTradesLimit = 3;
+	const original = getRecentTradesLimit();
+	setRecentTradesLimit(3);
 
 	try {
 		await placeOrder({
@@ -164,6 +164,6 @@ test("trade history keeps only the newest trades within its limit", async () => 
 		const result = await getTradesHandler({ symbol: "BTC_USD" });
 		expect(result.map((trade) => trade.id)).toEqual(tradeIds.slice(2).reverse());
 	} finally {
-		config.recentTradesLimit = original;
+		setRecentTradesLimit(original);
 	}
 });
