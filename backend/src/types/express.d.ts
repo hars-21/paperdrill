@@ -1,10 +1,11 @@
-import type { Principal } from "./principal";
-
 declare global {
 	namespace Express {
 		interface Request {
-			principal?: Principal;
-			requestId: string;
+			user?: {
+				id: string;
+				email: string;
+				emailVerified: boolean;
+			};
 		}
 	}
 }

@@ -4,7 +4,6 @@ import { toNodeHandler } from "better-auth/node";
 import { config } from "./config";
 import { prisma } from "./db";
 import { auth } from "./lib/auth";
-import { authenticate } from "./middleware/auth";
 import { errorHandler, notFoundHandler, requestContext } from "./middleware/errors";
 import { apiLimiter } from "./middleware/rateLimit";
 import { pingRedis } from "./redis";
@@ -42,7 +41,6 @@ app.get("/health", async (_req: Request, res: Response) => {
 	}
 });
 
-app.use(authenticate);
 app.use(apiLimiter);
 app.use("/v1", appRouter);
 app.use(notFoundHandler);

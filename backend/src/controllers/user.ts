@@ -1,12 +1,9 @@
 import type { Request, Response } from "express";
-import { Prisma } from "../../generated/prisma/client";
 import { prisma } from "../db";
-import { completeOnboardingSchema } from "../schema/onboarding";
-import { depositBodySchema, tradeHistoryQuerySchema } from "../schema/exchange";
+import { tradeHistoryQuerySchema } from "../schema/exchange";
 import { hasStarterClaim } from "../services/starterCredit";
-import { sendApiError, sendEngineError } from "../utils/apiError";
-import { sendToEngine } from "../utils/engineClient";
-import { formatBalance, formatUserTrade } from "../utils/formatter";
+import { sendApiError } from "../utils/apiError";
+import { formatUserTrade } from "../utils/formatter";
 import { logger } from "../utils/logger";
 import { getUserId } from "../utils/principal";
 import { sendValidationError } from "../utils/validation";
@@ -63,47 +60,6 @@ export async function getUserData(req: Request, res: Response) {
 	}
 }
 
-export async function completeOnboarding(req: Request, res: Response) {
-	const userId = getUserId(req);
-	const parsed = completeOnboardingSchema.safeParse(req.body);
-	if (!parsed.success) {
-		sendValidationError(res, parsed.error);
-		return;
-	}
-
-	const { name, username } = parsed.data;
-
-	try {
-		const existing = await prisma.user.findUnique({
-			where: { id: userId },
-			select: profileSelect,
-		});
-		if (!existing) {
-			sendApiError(res, 401, "AUTHENTICATION_REQUIRED", "Authentication required");
-			return;
-		}
-		if (existing.username && existing.username !== username) {
-			sendApiError(res, 409, "USERNAME_IMMUTABLE", "Username cannot be changed");
-			return;
-		}
-
-		const updated = await prisma.user.update({
-			where: { id: userId },
-			data: existing.username ? { name } : { name, username },
-			select: profileSelect,
-		});
-
-		res.status(200).json(toProfile(updated, await hasStarterClaim(userId)));
-	} catch (error) {
-		if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-			sendApiError(res, 409, "USERNAME_TAKEN", "That username is already taken");
-			return;
-		}
-		logger.error("Failed to complete onboarding", error);
-		sendApiError(res, 500, "INTERNAL_ERROR", "Onboarding could not be completed");
-	}
-}
-
 export async function getTradeHistory(req: Request, res: Response) {
 	const userId = getUserId(req);
 	const parsed = tradeHistoryQuerySchema.safeParse(req.query);
@@ -120,29 +76,13 @@ export async function getTradeHistory(req: Request, res: Response) {
 			take: limit,
 		});
 
-		res.status(200).json(
-			fills.map((fill) => formatUserTrade(fill as unknown as Record<string, unknown>, userId)),
-		);
+		res
+			.status(200)
+			.json(
+				fills.map((fill) => formatUserTrade(fill as unknown as Record<string, unknown>, userId)),
+			);
 	} catch (error) {
 		logger.error("Failed to fetch trade history", error);
 		sendApiError(res, 500, "INTERNAL_ERROR", "Trade history could not be loaded");
 	}
-}
-
-export async function createDeposit(req: Request, res: Response) {
-	const userId = getUserId(req);
-	const parsed = depositBodySchema.safeParse(req.body);
-	if (!parsed.success) {
-		sendValidationError(res, parsed.error);
-		return;
-	}
-
-	const { amount, asset } = parsed.data;
-	const engineResponse = await sendToEngine("create_deposit", { userId, amount, asset });
-	if (!engineResponse.success) {
-		sendEngineError(res, engineResponse.error);
-		return;
-	}
-
-	res.status(200).json(formatBalance(engineResponse.data as Record<string, Record<string, unknown>>));
 }
