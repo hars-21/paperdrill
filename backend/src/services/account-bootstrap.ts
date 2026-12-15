@@ -1,7 +1,7 @@
 import { prisma } from "../db";
+import { engine } from "../lib/engine";
 import { assetPrecision } from "../store/market";
 import { toBigInt } from "../utils/convert";
-import { sendToEngine } from "../utils/engineClient";
 
 export const STARTER_BALANCE_ASSET = "USD";
 export const STARTER_BALANCE_AMOUNT = "10000.00";
@@ -16,15 +16,7 @@ export function starterBalanceAmount(): bigint {
 }
 
 export async function initializeBalance(userId: string, amount: bigint) {
-	const response = await sendToEngine("initialize_balance", {
-		userId,
-		asset: STARTER_BALANCE_ASSET,
-		amount: amount.toString(),
-	});
-
-	if (!response.success) {
-		throw new Error(response.error ?? "Balance initialization failed");
-	}
+	engine.balances.initialize(userId, STARTER_BALANCE_ASSET, amount);
 }
 
 /** A verified Google email should satisfy PaperDrill's email verification check. */

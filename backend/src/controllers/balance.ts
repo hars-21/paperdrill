@@ -5,10 +5,9 @@ import { assetPrecision } from "../store/market";
 import { fromBigInt } from "../utils/convert";
 import { logger } from "../utils/logger";
 import { sendValidationError } from "../utils/validation";
-import { sendApiError, sendEngineError } from "../utils/apiError";
+import { sendApiError } from "../utils/apiError";
 import { formatBalance, formatBalanceHistoryEntry } from "../utils/formatter";
-import { sendToEngine } from "../utils/engineClient";
-import { getUserId } from "../utils/principal";
+import { engine } from "../lib/engine";
 
 function precisionFor(asset: string) {
 	return assetPrecision.get(asset) ?? 0;
@@ -23,7 +22,7 @@ function netChange(available: bigint | null, locked: bigint | null) {
 }
 
 export async function getBalance(req: Request, res: Response) {
-	const userId = getUserId(req);
+	const userId = req.user!.id;
 	const parsedQuery = balanceQuerySchema.safeParse(req.query);
 
 	if (!parsedQuery.success) {
@@ -32,20 +31,13 @@ export async function getBalance(req: Request, res: Response) {
 	}
 
 	const { asset } = parsedQuery.data;
-	const engineResponse = await sendToEngine("get_user_balance", { userId, asset });
+	const response = engine.balances.get(userId, asset);
 
-	if (!engineResponse.success) {
-		sendEngineError(res, engineResponse.error);
-		return;
-	}
-
-	res
-		.status(200)
-		.json(formatBalance(engineResponse.data as Record<string, Record<string, unknown>>));
+	res.status(200).json(formatBalance(response));
 }
 
 export async function getBalanceHistory(req: Request, res: Response) {
-	const userId = getUserId(req);
+	const userId = req.user!.id;
 	const parsedQuery = balanceHistoryQuerySchema.safeParse(req.query);
 
 	if (!parsedQuery.success) {

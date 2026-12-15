@@ -7,10 +7,7 @@ const envSchema = z.object({
 	PORT: z.coerce.number().default(8000),
 	CORS_ORIGIN: z.string(),
 
-	REDIS_URL: z.string(),
 	DATABASE_URL: z.string(),
-
-	SERVICE_TOKEN_HASH: z.string().default(""),
 
 	BETTER_AUTH_SECRET: z.string().min(1),
 	BETTER_AUTH_URL: z.string().optional(),
@@ -19,10 +16,6 @@ const envSchema = z.object({
 
 	RESEND_API_KEY: z.string().trim().min(1).optional(),
 	EMAIL_FROM: z.string().trim().min(1).optional(),
-
-	INCOMING_STREAM: z.string().default("backend-to-engine-broker"),
-	BACKEND_QUEUE_ID: z.string().default(crypto.randomUUID()),
-	ENGINE_TIMEOUT_MS: z.coerce.number().default(30000),
 
 	RATE_LIMIT_ENABLED: z
 		.string()
@@ -34,10 +27,6 @@ const envSchema = z.object({
 	RATE_LIMIT_AUTH_WINDOW_MS: z.coerce.number().default(15 * 60000),
 	RATE_LIMIT_ORDER_MAX: z.coerce.number().default(30),
 	RATE_LIMIT_ORDER_WINDOW_MS: z.coerce.number().default(60000),
-
-	STREAM_RETENTION_MS: z.coerce.number().default(10 * 60 * 1000),
-	STREAM_MAXLEN: z.coerce.number().positive().default(50_000),
-	STREAM_TRIM_INTERVAL_MS: z.coerce.number().positive().default(60_000),
 
 	LOG_LEVEL: z.enum(["debug", "info"]),
 
@@ -62,21 +51,8 @@ export const config = {
 		from: env.EMAIL_FROM,
 	},
 
-	engine: {
-		incomingStream: env.INCOMING_STREAM,
-		timeout: env.ENGINE_TIMEOUT_MS,
-		responseQueue: `response-queue-${env.BACKEND_QUEUE_ID}`,
-	},
-
 	db: {
 		url: env.DATABASE_URL,
-	},
-
-	redis: {
-		url: env.REDIS_URL,
-		retentionMs: env.STREAM_RETENTION_MS,
-		maxLen: env.STREAM_MAXLEN,
-		trimIntervalMs: env.STREAM_TRIM_INTERVAL_MS,
 	},
 
 	rateLimit: {
@@ -96,7 +72,6 @@ export const config = {
 	},
 
 	auth: {
-		serviceTokenHash: env.SERVICE_TOKEN_HASH,
 		betterAuthSecret: env.BETTER_AUTH_SECRET,
 		betterAuthUrl: env.BETTER_AUTH_URL ?? `http://localhost:${env.PORT}`,
 		googleClientId: env.GOOGLE_CLIENT_ID,

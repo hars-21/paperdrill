@@ -5,7 +5,6 @@ import { hasStarterClaim } from "../services/starterCredit";
 import { sendApiError } from "../utils/apiError";
 import { formatUserTrade } from "../utils/formatter";
 import { logger } from "../utils/logger";
-import { getUserId } from "../utils/principal";
 import { sendValidationError } from "../utils/validation";
 
 type ProfileUser = {
@@ -48,7 +47,7 @@ async function loadProfile(userId: string) {
 
 export async function getUserData(req: Request, res: Response) {
 	try {
-		const profile = await loadProfile(getUserId(req));
+		const profile = await loadProfile(req.user!.id);
 		if (!profile) {
 			sendApiError(res, 401, "AUTHENTICATION_REQUIRED", "Authentication required");
 			return;
@@ -61,7 +60,7 @@ export async function getUserData(req: Request, res: Response) {
 }
 
 export async function getTradeHistory(req: Request, res: Response) {
-	const userId = getUserId(req);
+	const userId = req.user!.id;
 	const parsed = tradeHistoryQuerySchema.safeParse(req.query);
 	if (!parsed.success) {
 		sendValidationError(res, parsed.error);

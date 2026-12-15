@@ -1,15 +1,7 @@
 import "./instrument";
 import "dotenv";
-import {
-	engineAbortController,
-	listenForEngineresponses,
-	listenForOrderbookDepth,
-	startIncomingStreamTrim,
-	stopIncomingStreamTrim,
-} from "./utils/engineClient";
 import { config } from "./config";
 import { createAppServer } from "./server";
-import { connectRedis, disconnectRedis } from "./redis";
 import { logger } from "./utils/logger";
 import { prisma } from "./db";
 import { loadMarkets } from "./store/market";
@@ -20,20 +12,10 @@ const { httpServer, wss } = createAppServer();
 
 async function main() {
 	await loadMarkets();
-	await connectRedis()
-		.then(() => logger.info("Connected to Redis"))
-		.catch((err) => {
-			logger.error("Error connecting to Redis", err);
-			process.exit(1);
-		});
-
-	startIncomingStreamTrim();
 
 	// Seed existing history without blocking startup; the leaderboard API
 	// reports "not ready" until the first pass completes.
 	void startLeaderboard();
-	listenForEngineresponses().catch((err) => logger.error("Engine listener error", err));
-	listenForOrderbookDepth().catch((err) => logger.error("Orderbook listener error", err));
 
 	httpServer.listen(config.app.port, () => {
 		logger.info(`HTTP + WS server running on port ${config.app.port}`);
@@ -48,9 +30,7 @@ async function gracefulShutdown(signal: string) {
 		process.exit(1);
 	}, 10000);
 
-	engineAbortController.abort();
 	stopLeaderboard();
-	stopIncomingStreamTrim();
 
 	try {
 		await new Promise<void>((resolve) => httpServer.close(() => resolve()));
@@ -62,12 +42,6 @@ async function gracefulShutdown(signal: string) {
 		wss.close();
 	} catch (err) {
 		logger.error("Error closing WebSocket server", err);
-	}
-
-	try {
-		await disconnectRedis();
-	} catch (err) {
-		logger.error("Error disconnecting Redis", err);
 	}
 
 	try {

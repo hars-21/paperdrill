@@ -6,7 +6,6 @@ import { prisma } from "./db";
 import { auth } from "./lib/auth";
 import { errorHandler, notFoundHandler, requestContext } from "./middleware/errors";
 import { apiLimiter } from "./middleware/rateLimit";
-import { pingRedis } from "./redis";
 import { appRouter } from "./routes";
 import { sendApiError } from "./utils/apiError";
 import { logger } from "./utils/logger";
@@ -32,7 +31,6 @@ app.get("/", (_req: Request, res: Response) => {
 
 app.get("/health", async (_req: Request, res: Response) => {
 	try {
-		await pingRedis();
 		await prisma.$queryRaw`SELECT 1`;
 		res.status(200).json({ success: true, status: "ok" });
 	} catch (err) {

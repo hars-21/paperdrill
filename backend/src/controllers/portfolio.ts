@@ -8,7 +8,6 @@ import { fromBigInt } from "../utils/convert";
 import { logger } from "../utils/logger";
 import { formatPortfolioView } from "../utils/portfolioFormat";
 import { sendValidationError } from "../utils/validation";
-import { getUserId } from "../utils/principal";
 
 const RANGE_MS = {
 	"24h": 24 * 60 * 60 * 1000,
@@ -55,7 +54,7 @@ function downsample<T extends { at: number }>(points: T[]) {
 }
 
 export async function getPortfolio(req: Request, res: Response) {
-	const userId = getUserId(req);
+	const userId = req.user!.id;
 
 	try {
 		const view = await loadPortfolioView(userId);
@@ -83,7 +82,7 @@ export async function getPortfolio(req: Request, res: Response) {
 }
 
 export async function getPortfolioHistory(req: Request, res: Response) {
-	const userId = getUserId(req);
+	const userId = req.user!.id;
 	const parsedQuery = portfolioHistoryQuerySchema.safeParse(req.query);
 
 	if (!parsedQuery.success) {

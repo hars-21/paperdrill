@@ -1,9 +1,6 @@
 import type { Request, Response } from "express";
 import { prisma } from "../db";
-import {
-	leaderboardMeQuerySchema,
-	leaderboardQuerySchema,
-} from "../schema/leaderboard";
+import { leaderboardMeQuerySchema, leaderboardQuerySchema } from "../schema/leaderboard";
 import {
 	ensureLeaderboardParticipant,
 	getLeaderboardEntryForUser,
@@ -14,7 +11,6 @@ import { sendApiError } from "../utils/apiError";
 import { formatLeaderboardEntry } from "../utils/formatter";
 import { logger } from "../utils/logger";
 import { sendValidationError } from "../utils/validation";
-import { getUserId } from "../utils/principal";
 
 export async function getLeaderboard(req: Request, res: Response) {
 	const parsedQuery = leaderboardQuerySchema.safeParse(req.query);
@@ -40,12 +36,7 @@ export async function getLeaderboard(req: Request, res: Response) {
 			quoteAsset: page.quoteAsset,
 			range,
 			entries: page.entries.map((entry) =>
-				formatLeaderboardEntry(
-					entry.standing,
-					entry.name,
-					page.quotePrecision,
-					entry.history,
-				),
+				formatLeaderboardEntry(entry.standing, entry.name, page.quotePrecision, entry.history),
 			),
 			pagination: { limit, offset, total: page.total },
 		});
@@ -63,7 +54,7 @@ export async function getMyLeaderboardEntry(req: Request, res: Response) {
 		return;
 	}
 
-	const userId = getUserId(req);
+	const userId = req.user!.id;
 	const range = parsedQuery.data.range ?? "all";
 
 	try {
@@ -106,12 +97,7 @@ export async function getMyLeaderboardEntry(req: Request, res: Response) {
 			asOf: meta.asOf,
 			quoteAsset: meta.quoteAsset,
 			range,
-			entry: formatLeaderboardEntry(
-				entry.standing,
-				entry.name,
-				meta.quotePrecision,
-				entry.history,
-			),
+			entry: formatLeaderboardEntry(entry.standing, entry.name, meta.quotePrecision, entry.history),
 		});
 	} catch (error) {
 		logger.error("Failed to fetch personal leaderboard entry", error);

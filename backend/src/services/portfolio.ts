@@ -1,7 +1,7 @@
 import { prisma } from "../db";
+import { engine } from "../lib/engine";
 import { cacheClient } from "../redis";
 import { marketStore, type MarketMetadata } from "../store/market";
-import { sendToEngine } from "../utils/engineClient";
 import { logger } from "../utils/logger";
 import { calculatePortfolio, type Balance } from "../utils/portfolio";
 import { getReferencePrices } from "../utils/referencePrice";
@@ -167,10 +167,8 @@ export function buildProjectionView(input: ProjectionInput): PortfolioView {
 		const averageCost =
 			row.qty > 0n ? (row.costBasis * 10n ** BigInt(qtyPrecision)) / row.qty : null;
 		const markPrice = mark ?? averageCost;
-		const value =
-			markPrice == null ? 0n : quoteAmount(markPrice, row.qty, qtyPrecision);
-		const unrealized =
-			row.qty > 0n && markPrice != null ? value - row.costBasis : 0n;
+		const value = markPrice == null ? 0n : quoteAmount(markPrice, row.qty, qtyPrecision);
+		const unrealized = row.qty > 0n && markPrice != null ? value - row.costBasis : 0n;
 		const missingPrice = row.qty > 0n && mark == null;
 
 		track({
@@ -210,8 +208,7 @@ export function buildProjectionView(input: ProjectionInput): PortfolioView {
 		if (total === 0n) continue;
 
 		const mark = input.prices.get(market.symbol) ?? null;
-		const value =
-			mark == null ? 0n : quoteAmount(mark, total, market.qtyPrecision);
+		const value = mark == null ? 0n : quoteAmount(mark, total, market.qtyPrecision);
 
 		track({
 			asset: balance.asset,
@@ -295,8 +292,7 @@ function parseSnapshot(raw: string, userId: string): PortfolioView | null {
 			costBasis: BigInt(payload.costBasis),
 			realizedPnl: BigInt(payload.realizedPnl),
 			unrealizedPnl: BigInt(payload.unrealizedPnl),
-			netContributions:
-				payload.netContributions == null ? null : BigInt(payload.netContributions),
+			netContributions: payload.netContributions == null ? null : BigInt(payload.netContributions),
 			contributionsAt: null,
 			positions: payload.positions.map((position) => ({
 				asset: position.asset,
@@ -373,8 +369,7 @@ async function loadProjectionView(userId: string) {
 	if (positions.length === 0 && balances.length === 0) return null;
 
 	const { quoteAsset } = quoteContext(markets);
-	const netContributions =
-		user.pnlBaseline ?? (await contributionSum(userId, quoteAsset));
+	const netContributions = user.pnlBaseline ?? (await contributionSum(userId, quoteAsset));
 
 	const referencePrices = await getReferencePrices(markets);
 	const prices = new Map<string, bigint>();
@@ -414,17 +409,17 @@ async function loadEngineView(userId: string) {
 	const markets = [...marketStore.values()];
 	if (markets.length === 0) return null;
 
-	const [engineResponse, user] = await Promise.all([
-		sendToEngine("get_user_balance", { userId }),
+	const [response, user] = await Promise.all([
+		engine.balances.get(userId),
 		prisma.user.findUnique({
 			where: { id: userId },
 			select: { pnlBaseline: true, pnlBaselineAt: true },
 		}),
 	]);
 
-	if (!engineResponse.success || !user) return null;
+	if (!response.success || !user) return null;
 
-	const balances = engineResponse.data as Record<string, Balance>;
+	const balances = response as Record<string, Balance>;
 	const parsed: Record<string, Balance> = {};
 	for (const [asset, value] of Object.entries(balances)) {
 		parsed[asset] = {

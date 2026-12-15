@@ -1,17 +1,16 @@
 import type { Request, Response } from "express";
 import { orderBodySchema, orderIdParamSchema, orderQuerySchema } from "../schema/exchange";
-import { sendToEngine } from "../utils/engineClient";
 import { sendValidationError } from "../utils/validation";
 import { marketStore } from "../store/market";
 import { toBigInt } from "../utils/convert";
 import { formatOrder, formatOrders, formatCancel } from "../utils/formatter";
-import { getUserId } from "../utils/principal";
 import { prisma } from "../db";
 import { logger } from "../utils/logger";
 import { sendApiError, sendEngineError } from "../utils/apiError";
+import { engine } from "../lib/engine";
 
 export async function createOrder(req: Request, res: Response) {
-	const userId = getUserId(req);
+	const userId = req.user!.id;
 	const parsedBody = orderBodySchema.safeParse(req.body);
 
 	if (!parsedBody.success) {
@@ -32,21 +31,16 @@ export async function createOrder(req: Request, res: Response) {
 	let scaledPrice: bigint | null;
 	try {
 		scaledQty = toBigInt(qty, market.qtyPrecision);
-		scaledPrice =
-			type === "MARKET" ? null : toBigInt(parsedBody.data.price, market.pricePrecision);
+		scaledPrice = type === "MARKET" ? null : toBigInt(parsedBody.data.price, market.pricePrecision);
 	} catch (error) {
-		sendApiError(
-			res,
-			400,
-			"VALIDATION_ERROR",
-			"Order precision is invalid for this market",
-			[{ message: error instanceof Error ? error.message : "Invalid order precision" }],
-		);
+		sendApiError(res, 400, "VALIDATION_ERROR", "Order precision is invalid for this market", [
+			{ message: error instanceof Error ? error.message : "Invalid order precision" },
+		]);
 		return;
 	}
 	const id = crypto.randomUUID();
 
-	const engineResponse = await sendToEngine("create_order", {
+	const response = engine.orders.submit({
 		id,
 		userId,
 		type,
@@ -56,29 +50,19 @@ export async function createOrder(req: Request, res: Response) {
 		qty: scaledQty.toString(),
 	});
 
-	if (!engineResponse.success) {
-		sendEngineError(res, engineResponse.error);
-		return;
-	}
-
-	res.status(201).json(formatOrder(engineResponse.data as Record<string, unknown>));
+	res.status(201).json(formatOrder(response as Record<string, unknown>));
 }
 
 export async function getOpenOrders(req: Request, res: Response) {
-	const userId = getUserId(req);
+	const userId = req.user!.id;
 
-	const engineResponse = await sendToEngine("get_open_orders", { userId });
+	const response = engine.orders.listOpen(userId);
 
-	if (!engineResponse.success) {
-		sendEngineError(res, engineResponse.error);
-		return;
-	}
-
-	res.status(200).json(formatOrders(engineResponse.data as Record<string, unknown>[]));
+	res.status(200).json(formatOrders(response));
 }
 
 export async function getOrders(req: Request, res: Response) {
-	const userId = getUserId(req);
+	const userId = req.user!.id;
 	const parsedQueries = orderQuerySchema.safeParse(req.query);
 
 	if (!parsedQueries.success) {
@@ -108,7 +92,7 @@ export async function getOrders(req: Request, res: Response) {
 }
 
 export async function getOrderById(req: Request, res: Response) {
-	const userId = getUserId(req);
+	const userId = req.user!.id;
 	const parsedParams = orderIdParamSchema.safeParse(req.params);
 
 	if (!parsedParams.success) {
@@ -139,7 +123,7 @@ export async function getOrderById(req: Request, res: Response) {
 }
 
 export async function cancelOrder(req: Request, res: Response) {
-	const userId = getUserId(req);
+	const userId = req.user!.id;
 	const parsedParams = orderIdParamSchema.safeParse(req.params);
 
 	if (!parsedParams.success) {
@@ -148,14 +132,9 @@ export async function cancelOrder(req: Request, res: Response) {
 	}
 
 	const { orderId } = parsedParams.data;
-	const engineResponse = await sendToEngine("cancel_order", { userId, id: orderId });
+	const response = engine.orders.cancel(userId, orderId);
 
-	if (!engineResponse.success) {
-		sendEngineError(res, engineResponse.error);
-		return;
-	}
-
-	const result = engineResponse.data as Record<string, unknown>;
+	const result = response as Record<string, unknown>;
 	if (typeof result.message === "string") {
 		res.status(200).json({ message: result.message });
 		return;

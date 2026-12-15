@@ -1,6 +1,5 @@
 import type { Request, Response } from "express";
 import { candleQuerySchema, symbolParamSchema, tradesQuerySchema } from "../schema/exchange";
-import { sendToEngine } from "../utils/engineClient";
 import { prisma } from "../db";
 import { cacheClient } from "../redis";
 import { sendValidationError } from "../utils/validation";
@@ -13,7 +12,8 @@ import {
 } from "../utils/formatter";
 import { logger } from "../utils/logger";
 import { marketStore } from "../store/market";
-import { sendApiError, sendEngineError } from "../utils/apiError";
+import { sendApiError } from "../utils/apiError";
+import { engine } from "../lib/engine";
 
 const intervalMap = {
 	"1m": "1 minute",
@@ -57,14 +57,9 @@ export async function getTrades(req: Request, res: Response) {
 		return;
 	}
 
-	const engineResponse = await sendToEngine("get_trades", { symbol, limit });
+	const response = engine.trades.list(symbol, limit);
 
-	if (!engineResponse.success) {
-		sendEngineError(res, engineResponse.error);
-		return;
-	}
-
-	res.status(200).json(formatTrades(engineResponse.data as Record<string, unknown>[]));
+	res.status(200).json(formatTrades(response));
 }
 
 export async function getDepth(req: Request, res: Response) {
@@ -81,14 +76,9 @@ export async function getDepth(req: Request, res: Response) {
 		return;
 	}
 
-	const engineResponse = await sendToEngine("get_depth", { symbol });
+	const response = engine.orderbook.getDepth(symbol);
 
-	if (!engineResponse.success) {
-		sendEngineError(res, engineResponse.error);
-		return;
-	}
-
-	res.status(200).json(formatDepth(engineResponse.data as Record<string, unknown>, symbol));
+	res.status(200).json(formatDepth(response, symbol));
 }
 
 // Candles
