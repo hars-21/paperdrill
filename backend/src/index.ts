@@ -4,18 +4,17 @@ import { config } from "./config";
 import { createAppServer } from "./server";
 import { logger } from "./utils/logger";
 import { prisma } from "./db";
-import { loadMarkets } from "./store/market";
-import { startLeaderboard, stopLeaderboard } from "./services/leaderboard";
+import { loadMarkets, marketStore } from "./store/market";
+import { engine } from "./lib/engine";
+import { subscribeEngineEvents } from "./utils/websocket";
 import { flushSentry } from "./instrument";
 
 const { httpServer, wss } = createAppServer();
 
 async function main() {
 	await loadMarkets();
-
-	// Seed existing history without blocking startup; the leaderboard API
-	// reports "not ready" until the first pass completes.
-	void startLeaderboard();
+	engine.configure([...marketStore.values()]);
+	subscribeEngineEvents();
 
 	httpServer.listen(config.app.port, () => {
 		logger.info(`HTTP + WS server running on port ${config.app.port}`);
@@ -29,8 +28,6 @@ async function gracefulShutdown(signal: string) {
 		logger.error("Graceful shutdown timed out, forcing exit");
 		process.exit(1);
 	}, 10000);
-
-	stopLeaderboard();
 
 	try {
 		await new Promise<void>((resolve) => httpServer.close(() => resolve()));

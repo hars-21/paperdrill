@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { candleQuerySchema, symbolParamSchema, tradesQuerySchema } from "../schema/exchange";
 import { prisma } from "../db";
-import { cacheClient } from "../redis";
+import { getTicker, getTickers } from "../lib/ticker";
 import { sendValidationError } from "../utils/validation";
 import {
 	formatTrades,
@@ -134,7 +134,7 @@ export async function getCandles(req: Request, res: Response) {
 	}
 }
 
-export async function getTicker(req: Request, res: Response) {
+export function getTickerHandler(req: Request, res: Response) {
 	const parsedParams = symbolParamSchema.safeParse(req.params);
 
 	if (!parsedParams.success) {
@@ -143,47 +143,14 @@ export async function getTicker(req: Request, res: Response) {
 	}
 
 	const { symbol } = parsedParams.data;
-
-	try {
-		const market = marketStore.get(symbol);
-
-		if (!market) {
-			sendApiError(res, 404, "MARKET_NOT_FOUND", `Market ${symbol} was not found`);
-			return;
-		}
-
-		const raw = await cacheClient.get(`market:ticker:${symbol}`);
-
-		if (!raw) {
-			res.status(200).json(formatTicker({ symbol }));
-			return;
-		}
-
-		res.status(200).json(formatTicker(JSON.parse(raw) as Record<string, unknown>));
-	} catch (err) {
-		logger.error("Failed to fetch ticker", err);
-		sendApiError(res, 500, "INTERNAL_ERROR", "Ticker could not be loaded");
+	if (!marketStore.has(symbol)) {
+		sendApiError(res, 404, "MARKET_NOT_FOUND", `Market ${symbol} was not found`);
+		return;
 	}
+
+	res.status(200).json(formatTicker(getTicker(symbol)));
 }
 
-export async function getTickers(_req: Request, res: Response) {
-	try {
-		const tickers: Record<string, unknown>[] = [];
-
-		await Promise.all(
-			marketStore.keys().map(async (symbol) => {
-				const raw = await cacheClient.get(`market:ticker:${symbol}`);
-				if (raw) {
-					tickers.push(JSON.parse(raw));
-				} else {
-					tickers.push({ symbol });
-				}
-			}),
-		);
-
-		res.status(200).json(formatTickers(tickers));
-	} catch (err) {
-		logger.error("Failed to fetch tickers", err);
-		sendApiError(res, 500, "INTERNAL_ERROR", "Tickers could not be loaded");
-	}
+export function getTickersHandler(_req: Request, res: Response) {
+	res.status(200).json(formatTickers(getTickers(marketStore.keys())));
 }

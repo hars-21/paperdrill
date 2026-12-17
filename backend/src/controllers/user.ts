@@ -1,7 +1,6 @@
 import type { Request, Response } from "express";
 import { prisma } from "../db";
 import { tradeHistoryQuerySchema } from "../schema/exchange";
-import { hasStarterClaim } from "../services/starterCredit";
 import { sendApiError } from "../utils/apiError";
 import { formatUserTrade } from "../utils/formatter";
 import { logger } from "../utils/logger";
@@ -23,36 +22,17 @@ const profileSelect = {
 	emailVerified: true,
 } as const;
 
-function toProfile(user: ProfileUser, starterClaimed: boolean) {
-	return {
-		id: user.id,
-		email: user.email,
-		name: user.name,
-		username: user.username,
-		emailVerified: user.emailVerified,
-		starterClaimed,
-		needsOnboarding: !user.username || !starterClaimed,
-	};
-}
-
-async function loadProfile(userId: string) {
-	const [user, starterClaimed] = await Promise.all([
-		prisma.user.findUnique({ where: { id: userId }, select: profileSelect }),
-		hasStarterClaim(userId),
-	]);
-
-	if (!user) return null;
-	return toProfile(user, starterClaimed);
-}
-
 export async function getUserData(req: Request, res: Response) {
 	try {
-		const profile = await loadProfile(req.user!.id);
-		if (!profile) {
+		const user = await prisma.user.findUnique({
+			where: { id: req.user!.id },
+			select: profileSelect,
+		});
+		if (!user) {
 			sendApiError(res, 401, "AUTHENTICATION_REQUIRED", "Authentication required");
 			return;
 		}
-		res.status(200).json(profile);
+		res.status(200).json(user);
 	} catch (error) {
 		logger.error("Failed to load user profile", error);
 		sendApiError(res, 500, "INTERNAL_ERROR", "User profile could not be loaded");

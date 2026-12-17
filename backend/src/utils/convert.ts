@@ -20,3 +20,7 @@ export const fromBigInt = (value: bigint, precision: number): string => {
 
 	return sign + integer + "." + fraction;
 };
+
+export function bigintReplacer(_key: string, value: unknown): unknown {
+	return typeof value === "bigint" ? value.toString() : value;
+}
