@@ -3,6 +3,7 @@ import WebSocket, { WebSocketServer } from "ws";
 import type { EngineEvent } from "../../../engine/src/types/event";
 import { engine } from "../lib/engine";
 import { getTicker } from "../lib/ticker";
+import { deriveCandle } from "../lib/candle";
 import { bigintReplacer } from "./convert";
 import { formatDepth, formatOrder, formatTicker, formatTrade } from "./formatter";
 import { logger } from "./logger";
@@ -77,6 +78,12 @@ export function broadcastEngineEvent(event: EngineEvent) {
 				timestamp: event.fill.createdAt,
 			});
 			broadcast(`ticker:${event.fill.symbol}`, formatTicker(getTicker(event.fill.symbol)));
+			const candleChannel = `candle:${event.fill.symbol}`;
+			broadcast(candleChannel, {
+				channel: candleChannel,
+				event: "candle",
+				...deriveCandle(event.fill),
+			});
 			broadcast(accountChannel(event.fill.buyerId), {
 				channel: accountChannel(event.fill.buyerId),
 				event: "fill",

@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { candleQuerySchema, symbolParamSchema, tradesQuerySchema } from "../schema/exchange";
 import { prisma } from "../db";
 import { getTicker, getTickers } from "../lib/ticker";
+import { buildCandles } from "../lib/candle";
 import { sendValidationError } from "../utils/validation";
 import {
 	formatTrades,
@@ -14,16 +15,6 @@ import { logger } from "../utils/logger";
 import { marketStore } from "../store/market";
 import { sendApiError } from "../utils/apiError";
 import { engine } from "../lib/engine";
-
-const intervalMap = {
-	"1m": "1 minute",
-	"5m": "5 minutes",
-	"15m": "15 minutes",
-	"30m": "30 minutes",
-	"1H": "1 hour",
-	"4H": "4 hours",
-	"1D": "1 day",
-};
 
 export async function getMarkets(_req: Request, res: Response) {
 	try {
@@ -98,40 +89,12 @@ export async function getCandles(req: Request, res: Response) {
 
 	const { symbol } = parsedParams.data;
 	const { interval = "15m" } = parsedQueries.data;
-	const bucket = intervalMap[interval];
 	if (!marketStore.has(symbol)) {
 		sendApiError(res, 404, "MARKET_NOT_FOUND", `Market ${symbol} was not found`);
 		return;
 	}
 
-	try {
-		const candles = await prisma.$queryRaw`
-      SELECT
-        (EXTRACT(EPOCH FROM bucket) * 1000)::float8 AS "time",
-        symbol, open, high, low, close, volume
-      FROM (
-        SELECT
-          time_bucket(${bucket}, "time") AS bucket,
-          symbol,
-          FIRST(open, "time") AS open,
-          MAX(high) AS high,
-          MIN(low) AS low,
-          LAST(close, "time") AS close,
-          SUM(volume) AS volume
-        FROM "Candle"
-        WHERE symbol = ${symbol}
-        GROUP BY bucket, symbol
-      ) sub
-      ORDER BY "time";
-    `;
-
-		res.status(200).json({
-			data: formatCandles(candles as Record<string, unknown>[]),
-		});
-	} catch (err) {
-		logger.error("Failed to fetch candles", err);
-		sendApiError(res, 500, "INTERNAL_ERROR", "Candles could not be loaded");
-	}
+	res.status(200).json({ data: formatCandles(buildCandles(symbol, interval)) });
 }
 
 export function getTickerHandler(req: Request, res: Response) {
