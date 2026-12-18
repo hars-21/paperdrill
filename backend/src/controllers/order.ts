@@ -40,7 +40,7 @@ export async function createOrder(req: Request, res: Response) {
 	}
 	const id = crypto.randomUUID();
 
-	const response = engine.orders.submit({
+	const response = engine.order.place({
 		id,
 		userId,
 		type,
@@ -50,13 +50,13 @@ export async function createOrder(req: Request, res: Response) {
 		qty: scaledQty.toString(),
 	});
 
-	res.status(201).json(formatOrder(response as Record<string, unknown>));
+	res.status(201).json(formatOrder(response));
 }
 
 export async function getOpenOrders(req: Request, res: Response) {
 	const userId = req.user!.id;
 
-	const response = engine.orders.listOpen(userId);
+	const response = engine.order.listOpen(userId);
 
 	res.status(200).json(formatOrders(response));
 }
@@ -132,13 +132,7 @@ export async function cancelOrder(req: Request, res: Response) {
 	}
 
 	const { orderId } = parsedParams.data;
-	const response = engine.orders.cancel(userId, orderId);
+	const response = engine.order.cancel(userId, orderId);
 
-	const result = response as Record<string, unknown>;
-	if (typeof result.message === "string") {
-		res.status(200).json({ message: result.message });
-		return;
-	}
-
-	res.status(200).json(formatCancel(result));
+	res.status(200).json(formatCancel(response));
 }

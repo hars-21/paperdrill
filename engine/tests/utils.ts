@@ -14,8 +14,8 @@ export function createTestEngine(): Engine {
 	});
 
 	for (const userId of ["1", "2"]) {
-		engine.balances.setBalance(userId, "USD", { available: 1_000_000n, locked: 0n });
-		engine.balances.setBalance(userId, "BTC", { available: 1_000_000n, locked: 0n });
+		engine.balance.deposit(userId, "USD", 1_000_000n);
+		engine.balance.deposit(userId, "BTC", 1_000_000n);
 	}
 
 	return engine;
@@ -33,9 +33,9 @@ export function placeOrder(
 		qty: bigint;
 	},
 ) {
-	return engine.orders.submit(input);
+	return engine.order.place(input);
 }
 
 export function cancelOrder(engine: Engine, userId: string, id: string) {
-	return engine.orders.cancel(userId, id);
+	return engine.order.cancel(userId, id);
 }

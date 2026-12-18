@@ -48,7 +48,7 @@ export async function getTrades(req: Request, res: Response) {
 		return;
 	}
 
-	const response = engine.trades.list(symbol, limit);
+	const response = engine.trade.list(symbol, limit);
 
 	res.status(200).json(formatTrades(response));
 }
@@ -67,7 +67,7 @@ export async function getDepth(req: Request, res: Response) {
 		return;
 	}
 
-	const response = engine.orderbook.getDepth(symbol);
+	const response = engine.book.getDepth(symbol);
 
 	res.status(200).json(formatDepth(response, symbol));
 }

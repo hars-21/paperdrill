@@ -13,7 +13,7 @@ const { httpServer, wss } = createAppServer();
 
 async function main() {
 	await loadMarkets();
-	engine.configure([...marketStore.values()]);
+	engine.market.configure([...marketStore.values()]);
 	subscribeEngineEvents();
 
 	httpServer.listen(config.app.port, () => {

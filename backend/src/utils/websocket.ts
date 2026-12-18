@@ -117,7 +117,7 @@ export function broadcastEngineEvent(event: EngineEvent) {
 }
 
 export function subscribeEngineEvents() {
-	return engine.events.onAny(broadcastEngineEvent);
+	return engine.event.onAny(broadcastEngineEvent);
 }
 
 export function subscriptionHandler(server: WebSocketServer) {

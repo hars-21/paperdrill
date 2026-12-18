@@ -11,7 +11,7 @@ beforeEach(() => {
 	engine = createTestEngine();
 	events.length = 0;
 	unsubscribe?.();
-	unsubscribe = engine.events.on("balance.changed", (event) => {
+	unsubscribe = engine.event.on("balance.changed", (event) => {
 		if (event.type === "balance.changed") events.push(event);
 	});
 });
@@ -21,7 +21,7 @@ function balanceEvents(reason: BalanceChangedEvent["reason"]) {
 }
 
 test("a deposit emits a balance.changed event", () => {
-	engine.balances.deposit("1", "USD", 500n);
+	engine.balance.deposit("1", "USD", 500n);
 
 	expect(balanceEvents("deposited")).toEqual([
 		expect.objectContaining({
@@ -36,15 +36,17 @@ test("a deposit emits a balance.changed event", () => {
 	]);
 });
 
-test("a daily credit references the credit id", () => {
-	engine.balances.credit("credit-1", "1", "USD", 250n);
+test("an initialize event is emitted for a new starter balance", () => {
+	engine.balance.initialize("3", "USD", 10_000n);
 
-	expect(balanceEvents("credited")).toEqual([
+	expect(balanceEvents("initialized")).toEqual([
 		expect.objectContaining({
-			userId: "1",
+			userId: "3",
 			asset: "USD",
-			deltaAvailable: 250n,
-			referenceId: "credit-1",
+			available: 10_000n,
+			locked: 0n,
+			deltaAvailable: 10_000n,
+			deltaLocked: 0n,
 		}),
 	]);
 });

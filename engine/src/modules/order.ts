@@ -1,8 +1,8 @@
-import { orderPayloadSchema } from "../schema";
-import type { BalancesModule } from "./balance";
-import type { EventsModule } from "./event";
-import type { MarketsModule } from "./market";
-import type { OrderbookModule } from "./orderbook";
+import { placeOrderSchema } from "../schema";
+import type { BalanceModule } from "./balance";
+import type { EventModule } from "./event";
+import type { MarketModule } from "./market";
+import type { BookModule } from "./book";
 import type { Fill, InternalOrder, OrderRecord, OrderStatus, RestingOrder } from "../types/domain";
 
 export interface MatchResult {
@@ -36,36 +36,38 @@ function toWireOrder(
 	};
 }
 
-export function createOrders({
-	markets,
-	balances,
-	orderbook,
-	events,
+export function createOrder({
+	market,
+	balance,
+	book,
+	event,
 	match,
 }: {
-	markets: MarketsModule;
-	balances: BalancesModule;
-	orderbook: OrderbookModule;
-	events: EventsModule;
+	market: MarketModule;
+	balance: BalanceModule;
+	book: BookModule;
+	event: EventModule;
 	match: (order: InternalOrder) => MatchResult;
 }) {
 	const orders = new Map<string, InternalOrder>();
-	const archived = new Map<string, OrderStatus>();
+	const archived = new Map<string, OrderRecord>();
 
-	function finalize(id: string, status: OrderStatus) {
-		orders.delete(id);
-		archived.set(id, status);
+	function archive(order: InternalOrder | RestingOrder, fills: Fill[], averagePrice: bigint | null) {
+		const record = toWireOrder(order, fills, averagePrice);
+		orders.delete(order.id);
+		archived.set(order.id, record);
+		return record;
 	}
 
-	function submit(payload: Record<string, unknown>) {
-		const parsed = orderPayloadSchema.safeParse(payload);
+	function place(payload: unknown): OrderRecord {
+		const parsed = placeOrderSchema.safeParse(payload);
 		if (!parsed.success) {
 			throw new Error(parsed.error.issues[0]?.message ?? "Invalid order");
 		}
 
 		const input = parsed.data;
-		markets.get(input.symbol);
-		const locked = balances.lock(input);
+		market.get(input.symbol);
+		const locked = balance.lock(input);
 
 		const order: InternalOrder = {
 			...input,
@@ -77,7 +79,7 @@ export function createOrders({
 		};
 
 		orders.set(order.id, order);
-		events.emit({ type: "order.created", order: toWireOrder(order, [], null) });
+		event.emit({ type: "order.created", order: toWireOrder(order, [], null) });
 
 		const matchResult = match(order);
 
@@ -87,103 +89,86 @@ export function createOrders({
 			);
 			const eventType = affected.status === "FILLED" ? "order.filled" : "order.partially_filled";
 
-			events.emit({
-				type: eventType,
-				order: toWireOrder(
-					{ ...affected, lockedAmount: null },
-					affectedFills,
-					computeAveragePrice(affectedFills),
-				),
-			});
+			const affectedRecord = toWireOrder(
+				{ ...affected, lockedAmount: null },
+				affectedFills,
+				computeAveragePrice(affectedFills),
+			);
+			event.emit({ type: eventType, order: affectedRecord });
 
-			if (affected.status === "FILLED") finalize(affected.id, "FILLED");
+			if (affected.status === "FILLED") archive(affected, affectedFills, computeAveragePrice(affectedFills));
 		}
 
 		if (matchResult.fills.length > 0) {
-			balances.settleFills(matchResult.fills);
-
-			for (const fill of matchResult.fills) {
-				events.emit({ type: "fill.created", fill });
-			}
+			balance.settleFills(matchResult.fills);
+			for (const fill of matchResult.fills) event.emit({ type: "fill.created", fill });
 		}
 
 		const averagePrice = computeAveragePrice(matchResult.fills);
 
 		if (order.type === "MARKET" && matchResult.finalStatus === "PARTIALLY_FILLED") {
 			order.status = "CANCELLED";
-			events.emit({ type: "order.cancelled", order: toWireOrder(order, [], null) });
-			finalize(order.id, "CANCELLED");
-		} else if (matchResult.finalStatus === "FILLED") {
-			events.emit({
-				type: "order.filled",
-				order: toWireOrder(order, matchResult.fills, averagePrice),
-			});
-			finalize(order.id, "FILLED");
-		} else if (matchResult.finalStatus === "PARTIALLY_FILLED") {
-			events.emit({ type: "order.partially_filled", order: toWireOrder(order, [], null) });
+			balance.release(order);
+			const record = archive(order, matchResult.fills, averagePrice);
+			event.emit({ type: "order.cancelled", order: record });
+			return record;
 		}
 
-		if (order.status === "FILLED" || order.status === "CANCELLED") {
-			balances.release(order);
+		if (matchResult.finalStatus === "FILLED") {
+			balance.release(order);
+			const record = archive(order, matchResult.fills, averagePrice);
+			event.emit({ type: "order.filled", order: record });
+			return record;
 		}
 
-		return {
-			id: order.id,
-			symbol: order.symbol,
-			status: order.status,
-			filledQty: order.filledQty,
-			averagePrice,
-			lockedAmount: order.lockedAmount,
-			fills: matchResult.fills,
-		};
+		if (matchResult.finalStatus === "PARTIALLY_FILLED") {
+			event.emit({ type: "order.partially_filled", order: toWireOrder(order, matchResult.fills, averagePrice) });
+		}
+
+		return toWireOrder(order, matchResult.fills, averagePrice);
 	}
 
-	function cancel(userId: string, id: string) {
+	function cancel(userId: string, id: string): OrderRecord {
 		const order = orders.get(id);
 
 		if (!order || order.userId !== userId) {
-			const archivedStatus = archived.get(id);
-			if (archivedStatus === "FILLED") throw new Error("Filled orders cannot be cancelled");
-			if (archivedStatus === "CANCELLED") return { message: "Order already cancelled" };
+			const archivedOrder = archived.get(id);
+			if (archivedOrder?.status === "FILLED") throw new Error("Filled orders cannot be cancelled");
+			if (archivedOrder?.status === "CANCELLED") return archivedOrder;
 			throw new Error("Order not found");
 		}
 
-		orderbook.remove(order);
+		book.remove(order);
 		order.status = "CANCELLED";
-		balances.release(order);
-		orders.delete(id);
-		archived.set(id, "CANCELLED");
+		balance.release(order);
+		const record = archive(order, [], null);
+		event.emit({ type: "order.cancelled", order: record });
+		return record;
+	}
 
-		events.emit({
-			type: "order.cancelled",
-			order: toWireOrder(order, [], null),
-		});
+	function get(id: string): OrderRecord | null {
+		const live = orders.get(id);
+		if (live) return toWireOrder(live, [], null);
+		return archived.get(id) ?? null;
+	}
 
-		return {
-			id: order.id,
-			symbol: order.symbol,
-			status: order.status,
-			qty: order.qty,
-			filledQty: order.filledQty,
-		};
+	function listOpen(userId: string, symbol?: string): OrderRecord[] {
+		return [...orders.values()]
+			.filter(
+				(order) =>
+					order.userId === userId &&
+					(order.status === "OPEN" || order.status === "PARTIALLY_FILLED") &&
+					(symbol == null || order.symbol === symbol),
+			)
+			.sort((a, b) => b.createdAt - a.createdAt)
+			.map((order) => toWireOrder(order, [], null));
 	}
 
 	return {
-		submit,
+		place,
 		cancel,
-		listOpen(userId: string): InternalOrder[] {
-			return [...orders.values()]
-				.filter(
-					(order) =>
-						order.userId === userId &&
-						(order.status === "OPEN" || order.status === "PARTIALLY_FILLED"),
-				)
-				.sort((a, b) => b.createdAt - a.createdAt);
-		},
-		get(id: string) {
-			return orders.get(id);
-		},
-		finalize,
+		get,
+		listOpen,
 		reset() {
 			orders.clear();
 			archived.clear();
@@ -191,4 +176,4 @@ export function createOrders({
 	};
 }
 
-export type OrdersModule = ReturnType<typeof createOrders>;
+export type OrderModule = ReturnType<typeof createOrder>;

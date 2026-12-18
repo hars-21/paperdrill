@@ -29,7 +29,7 @@ test("limit buy order does not match", async () => {
 		qty: 50000n,
 	});
 
-	const depth = engine.orderbook.getDepth("BTC_USD");
+	const depth = engine.book.getDepth("BTC_USD");
 
 	expect(result).toMatchObject({
 		status: "OPEN",
@@ -189,7 +189,7 @@ test("partial fill for limit order", async () => {
 		qty: 100000n,
 	});
 
-	const depth = engine.orderbook.getDepth("BTC_USD");
+	const depth = engine.book.getDepth("BTC_USD");
 
 	expect(result).toMatchObject({
 		status: "PARTIALLY_FILLED",
@@ -294,7 +294,7 @@ test("limit buy orders should not cross above allowed price", async () => {
 		qty: 100000n,
 	});
 
-	const depth = engine.orderbook.getDepth("BTC_USD");
+	const depth = engine.book.getDepth("BTC_USD");
 
 	expect(result).toMatchObject({
 		status: "PARTIALLY_FILLED",

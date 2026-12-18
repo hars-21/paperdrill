@@ -13,7 +13,7 @@ const market = {
 };
 
 function submit(id: string, userId: string, side: "BUY" | "SELL", price: string, qty = "1000") {
-	return engine.orders.submit({
+	return engine.order.place({
 		id,
 		userId,
 		side,
@@ -26,9 +26,10 @@ function submit(id: string, userId: string, side: "BUY" | "SELL", price: string,
 
 test("candles are derived from engine trades and formatted as decimals", () => {
 	marketStore.set(market.symbol, market);
-	engine.configure([market]);
-	engine.balances.setBalance("buyer", "USD", { available: 1_000_000_000_000n, locked: 0n });
-	engine.balances.setBalance("seller", "BTC", { available: 1_000_000_000_000n, locked: 0n });
+	engine.market.configure([market]);
+	engine.reset();
+	engine.balance.deposit("buyer", "USD", 1_000_000_000_000n);
+	engine.balance.deposit("seller", "BTC", 1_000_000_000_000n);
 
 	expect(buildCandles(market.symbol, "1m")).toEqual([]);
 

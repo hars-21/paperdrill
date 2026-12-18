@@ -13,7 +13,12 @@ export function getBalance(req: Request, res: Response) {
 	}
 
 	const { asset } = parsedQuery.data;
-	const balances = engine.balances.get(req.user!.id, asset);
+	const userBalance = engine.balance.get(req.user!.id);
+	const balances = asset
+		? userBalance[asset] != null
+			? { [asset]: userBalance[asset] }
+			: {}
+		: userBalance;
 
 	res.status(200).json(formatBalance(balances));
 }

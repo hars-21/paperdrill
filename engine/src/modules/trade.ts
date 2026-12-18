@@ -1,18 +1,15 @@
-import type { MarketsModule } from "./market";
+import type { MarketModule } from "./market";
 import type { Fill } from "../types/domain";
 
-export function createTrades({ markets, limit = 100 }: { markets: MarketsModule; limit?: number }) {
+export function createTrade({
+	market,
+	limit = 100,
+}: {
+	market: MarketModule;
+	limit?: number;
+}) {
 	const trades = new Map<string, Fill[]>();
 	let historyLimit = limit;
-
-	function getLimit() {
-		return historyLimit;
-	}
-
-	function setLimit(next: number) {
-		if (next <= 0) throw new Error("Trade limit must be positive");
-		historyLimit = next;
-	}
 
 	function record(fill: Fill) {
 		let history = trades.get(fill.symbol);
@@ -27,8 +24,8 @@ export function createTrades({ markets, limit = 100 }: { markets: MarketsModule;
 		}
 	}
 
-	function list(symbol: string, limit?: number): Fill[] {
-		markets.get(symbol);
+	function list(symbol: string, limit?: number): readonly Fill[] {
+		market.get(symbol);
 		if (limit !== undefined && (!Number.isInteger(limit) || limit <= 0 || limit > historyLimit)) {
 			throw new Error("Invalid trade limit");
 		}
@@ -40,12 +37,10 @@ export function createTrades({ markets, limit = 100 }: { markets: MarketsModule;
 	return {
 		record,
 		list,
-		getLimit,
-		setLimit,
 		reset() {
 			trades.clear();
 		},
 	};
 }
 
-export type TradesModule = ReturnType<typeof createTrades>;
+export type TradeModule = ReturnType<typeof createTrade>;

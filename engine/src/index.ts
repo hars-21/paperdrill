@@ -1,7 +1,19 @@
 export { createEngine, type Engine, type EngineOptions } from "./engine";
-export type { MarketMetadata, Balance, UserBalance, Fill, OrderRecord } from "./types/domain";
+export type {
+	Balance,
+	DepthLevel,
+	Fill,
+	MarketMetadata,
+	OrderRecord,
+	OrderStatus,
+	OrderType,
+	PlaceOrderInput,
+	Side,
+	UserBalance,
+} from "./types/domain";
 export type {
 	EngineEvent,
+	BalanceChangeReason,
 	BalanceChangedEvent,
 	DepthChange,
 	DepthEvent,

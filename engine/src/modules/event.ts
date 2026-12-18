@@ -1,11 +1,10 @@
 import type { EngineEvent } from "../types/event";
 
-type EventHandler = (event: EngineEvent) => void | Promise<void>;
+type EventHandler<T extends EngineEvent = EngineEvent> = (event: T) => void | Promise<void>;
 
-export function createEvents() {
+export function createEvent() {
 	const listeners = new Map<string, EventHandler[]>();
 	const anyListeners: EventHandler[] = [];
-	const recorded: EngineEvent[] = [];
 
 	function runHandlers(handlers: EventHandler[], event: EngineEvent) {
 		for (const handler of handlers) {
@@ -23,41 +22,34 @@ export function createEvents() {
 	}
 
 	function emit(event: EngineEvent) {
-		if (event.type !== "depth.changed") recorded.push(event);
-		runHandlers(listeners.get(event.type) ?? [], event);
+		runHandlers((listeners.get(event.type) ?? []) as EventHandler[], event);
 		runHandlers(anyListeners, event);
 	}
 
 	return {
-		on(type: EngineEvent["type"], handler: EventHandler) {
+		on<T extends EngineEvent["type"]>(
+			type: T,
+			handler: (event: Extract<EngineEvent, { type: T }>) => void,
+		) {
 			const list = listeners.get(type) ?? [];
-			list.push(handler);
+			list.push(handler as EventHandler);
 			listeners.set(type, list);
 
 			return () => {
-				const index = list.indexOf(handler);
+				const index = list.indexOf(handler as EventHandler);
 				if (index >= 0) list.splice(index, 1);
 			};
 		},
-		onAny(handler: EventHandler) {
-			anyListeners.push(handler);
+		onAny(handler: (event: EngineEvent) => void) {
+			anyListeners.push(handler as EventHandler);
 
 			return () => {
-				const index = anyListeners.indexOf(handler);
+				const index = anyListeners.indexOf(handler as EventHandler);
 				if (index >= 0) anyListeners.splice(index, 1);
 			};
 		},
 		emit,
-		list(): readonly EngineEvent[] {
-			return recorded;
-		},
-		drainEvents(): EngineEvent[] {
-			return recorded.splice(0, recorded.length);
-		},
-		clearEvents() {
-			recorded.length = 0;
-		},
 	};
 }
 
-export type EventsModule = ReturnType<typeof createEvents>;
+export type EventModule = ReturnType<typeof createEvent>;

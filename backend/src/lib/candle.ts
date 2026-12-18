@@ -31,7 +31,7 @@ const openCandles = new Map<string, RawCandle>();
 /** Build oldest-first OHLCV candles directly from the engine's recent trade history. */
 export function buildCandles(symbol: string, interval: CandleInterval): RawCandle[] {
 	const intervalMs = INTERVAL_MS[interval];
-	const trades = engine.trades.list(symbol);
+	const trades = engine.trade.list(symbol);
 	const buckets = new Map<number, RawCandle>();
 
 	for (let i = trades.length - 1; i >= 0; i--) {

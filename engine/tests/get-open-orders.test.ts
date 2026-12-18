@@ -29,7 +29,7 @@ test("a user sees only their own active orders", async () => {
 		qty: 50000n,
 	});
 
-	const result = engine.orders.listOpen("1");
+	const result = engine.order.listOpen("1");
 
 	expect(result).toHaveLength(1);
 	expect(result[0]).toMatchObject({ id: ownOrder.id, userId: "1", status: "OPEN" });
@@ -56,7 +56,7 @@ test("a partially filled limit order remains open with its filled quantity", asy
 		qty: 40000n,
 	});
 
-	const result = engine.orders.listOpen("1");
+	const result = engine.order.listOpen("1");
 
 	expect(result).toHaveLength(1);
 	expect(result[0]).toMatchObject({
@@ -80,7 +80,7 @@ test("cancelled orders are removed from the active order list", async () => {
 
 	cancelOrder(engine, "1", order.id);
 
-	expect(engine.orders.listOpen("1")).toEqual([]);
+	expect(engine.order.listOpen("1")).toEqual([]);
 });
 
 test("filled orders are removed from the active order list", async () => {
@@ -104,5 +104,5 @@ test("filled orders are removed from the active order list", async () => {
 		qty: 50000n,
 	});
 
-	expect(engine.orders.listOpen("1")).toEqual([]);
+	expect(engine.order.listOpen("1")).toEqual([]);
 });

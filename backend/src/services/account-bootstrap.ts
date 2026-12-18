@@ -16,7 +16,7 @@ export function starterBalanceAmount(): bigint {
 }
 
 export async function initializeBalance(userId: string, amount: bigint) {
-	engine.balances.initialize(userId, STARTER_BALANCE_ASSET, amount);
+	engine.balance.initialize(userId, STARTER_BALANCE_ASSET, amount);
 }
 
 /** A verified Google email should satisfy PaperDrill's email verification check. */

@@ -14,7 +14,7 @@ const market = {
 };
 
 function submit(id: string, userId: string, side: "BUY" | "SELL", price: string) {
-	return engine.orders.submit({
+	return engine.order.place({
 		id,
 		userId,
 		side,
@@ -27,9 +27,10 @@ function submit(id: string, userId: string, side: "BUY" | "SELL", price: string)
 
 test("ticker derives 24h stats from engine trades without redis", () => {
 	marketStore.set(market.symbol, market);
-	engine.configure([market]);
-	engine.balances.setBalance("buyer", "USD", { available: 1_000_000n, locked: 0n });
-	engine.balances.setBalance("seller", "BTC", { available: 100_000n, locked: 0n });
+	engine.market.configure([market]);
+	engine.reset();
+	engine.balance.deposit("buyer", "USD", 1_000_000n);
+	engine.balance.deposit("seller", "BTC", 100_000n);
 
 	const empty = getTicker(market.symbol);
 	expect(empty.lastPrice).toBeNull();

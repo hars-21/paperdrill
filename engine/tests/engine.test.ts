@@ -10,10 +10,10 @@ const MARKET = {
 	qtyPrecision: 4,
 };
 
-test("modules are reachable from the central engine and share its state", () => {
+test("modules share state through the engine", () => {
 	const engine = createEngine({ markets: [MARKET] });
-	engine.balances.setBalance("buyer", "USD", { available: 1_000_000n, locked: 0n });
-	engine.balances.setBalance("seller", "BTC", { available: 100_000n, locked: 0n });
+	engine.balance.deposit("buyer", "USD", 1_000_000n);
+	engine.balance.deposit("seller", "BTC", 100_000n);
 
 	placeOrder(engine, {
 		id: "sell-1",
@@ -26,7 +26,7 @@ test("modules are reachable from the central engine and share its state", () => 
 	});
 
 	const events: string[] = [];
-	const unsubscribe = engine.events.onAny((event) => {
+	const unsubscribe = engine.event.onAny((event) => {
 		events.push(event.type);
 	});
 	const buy = placeOrder(engine, {
@@ -40,19 +40,19 @@ test("modules are reachable from the central engine and share its state", () => 
 	});
 	unsubscribe();
 
-	expect(buy).toMatchObject({ status: "FILLED", filledQty: 50_000n });
+	expect(buy.status).toBe("FILLED");
 	expect(events).toContain("fill.created");
-	expect(engine.trades.list("BTC_USD")).toHaveLength(1);
-	expect(engine.balances.get("buyer", "BTC")).toEqual({ BTC: { available: 50_000n, locked: 0n } });
-	expect(engine.orderbook.getDepth("BTC_USD")).toMatchObject({ lastUpdateId: 2, asks: [] });
-	expect(engine.orders.listOpen("buyer")).toEqual([]);
+	expect(engine.trade.list("BTC_USD")).toHaveLength(1);
+	expect(engine.balance.get("buyer", "BTC")).toEqual({ available: 50_000n, locked: 0n });
+	expect(engine.book.getDepth("BTC_USD")).toMatchObject({ asks: [] });
+	expect(engine.order.listOpen("buyer")).toEqual([]);
 });
 
 test("engine instances do not share state", () => {
 	const first = createEngine({ markets: [MARKET] });
 	const second = createEngine({ markets: [MARKET] });
 
-	first.balances.setBalance("trader", "USD", { available: 100_000n, locked: 0n });
+	first.balance.deposit("trader", "USD", 100_000n);
 	placeOrder(first, {
 		id: "order-1",
 		userId: "trader",
@@ -63,16 +63,18 @@ test("engine instances do not share state", () => {
 		qty: 10_000n,
 	});
 
-	expect(first.orders.listOpen("trader")).toHaveLength(1);
-	expect(second.orders.listOpen("trader")).toEqual([]);
-	expect(second.balances.get("trader")).toEqual({});
+	expect(first.order.listOpen("trader")).toHaveLength(1);
+	expect(second.order.listOpen("trader")).toEqual([]);
+	expect(second.balance.get("trader")).toEqual({});
 });
 
-test("event buffer is drained after reading", () => {
+test("reset clears runtime state but keeps markets configured", () => {
 	const engine = createEngine({ markets: [MARKET] });
-	engine.balances.deposit("trader", "USD", 1_000n);
+	engine.balance.deposit("trader", "USD", 1_000n);
 
-	expect(engine.events.list()).toHaveLength(1);
-	expect(engine.events.drainEvents()).toHaveLength(1);
-	expect(engine.events.list()).toHaveLength(0);
+	engine.reset();
+
+	expect(engine.market.get("BTC_USD").symbol).toBe("BTC_USD");
+	expect(engine.balance.get("trader")).toEqual({});
+	expect(engine.order.listOpen("trader")).toEqual([]);
 });

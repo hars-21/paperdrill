@@ -1,6 +1,6 @@
 import z from "zod";
 
-export const orderPayloadSchema = z.discriminatedUnion("type", [
+export const placeOrderSchema = z.discriminatedUnion("type", [
 	z.object({
 		id: z.string().trim().min(1, "id is required"),
 		userId: z.string().trim().min(1, "userId is required"),
@@ -20,31 +20,3 @@ export const orderPayloadSchema = z.discriminatedUnion("type", [
 		qty: z.coerce.bigint().positive("qty must be a positive number"),
 	}),
 ]);
-
-export const symbolPayloadSchema = z.object({
-	symbol: z.string().trim().min(1, "symbol is required"),
-});
-
-export const userPayloadSchema = z.object({
-	userId: z.string().trim().min(1, "userId is required"),
-});
-
-export const orderIdPayloadSchema = z.object({
-	userId: z.string().trim().min(1, "userId is required"),
-	id: z.string().trim().min(1, "id is required"),
-});
-
-export const balancePayloadSchema = userPayloadSchema.extend({
-	asset: z.string().trim().optional(),
-});
-
-export const depositPayloadSchema = userPayloadSchema.extend({
-	amount: z.coerce.bigint().positive("amount must be a positive number"),
-	asset: z.string().trim().min(1, "asset is required"),
-});
-
-export const initializeBalancePayloadSchema = depositPayloadSchema;
-
-export const creditPayloadSchema = depositPayloadSchema.extend({
-	creditId: z.string().trim().min(1, "creditId is required"),
-});

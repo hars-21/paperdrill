@@ -1,29 +1,23 @@
-import type { EventsModule } from "./event";
-import type { MarketsModule } from "./market";
+import type { EventModule } from "./event";
+import type { MarketModule } from "./market";
 import type { DepthChange } from "../types/event";
-import type { InternalOrder, PriceLevel, RestingOrder } from "../types/domain";
+import type { DepthLevel, InternalOrder, PriceLevel, RestingOrder } from "../types/domain";
 
-type Side = "bids" | "asks";
+type BookSide = "bids" | "asks";
 
-interface Book {
+interface BookState {
 	bids: Map<bigint, PriceLevel>;
 	asks: Map<bigint, PriceLevel>;
 	bestBid: bigint | null;
 	bestAsk: bigint | null;
 }
 
-export function createOrderbook({
-	markets,
-	events,
-}: {
-	markets: MarketsModule;
-	events: EventsModule;
-}) {
-	const books = new Map<string, Book>();
+export function createBook({ market, event }: { market: MarketModule; event: EventModule }) {
+	const books = new Map<string, BookState>();
 	let depthRevision = 0;
 
-	function getBook(symbol: string): Book {
-		markets.get(symbol);
+	function getBook(symbol: string): BookState {
+		market.get(symbol);
 		let book = books.get(symbol);
 		if (!book) {
 			book = { bids: new Map(), asks: new Map(), bestBid: null, bestAsk: null };
@@ -32,7 +26,7 @@ export function createOrderbook({
 		return book;
 	}
 
-	function recomputeBestPrice(book: Book, side: Side) {
+	function recomputeBestPrice(book: BookState, side: BookSide) {
 		const prices = [...book[side].keys()];
 		if (side === "bids") {
 			book.bestBid = prices.length > 0 ? prices.reduce((max, p) => (p > max ? p : max)) : null;
@@ -41,9 +35,9 @@ export function createOrderbook({
 		}
 	}
 
-	function emitDepthChange(symbol: string, side: Side, price: bigint, qty: bigint) {
+	function emitDepthChange(symbol: string, side: BookSide, price: bigint, qty: bigint) {
 		depthRevision += 1;
-		events.emit({ type: "depth.changed", symbol, side, price, qty });
+		event.emit({ type: "depth.changed", symbol, side, price, qty });
 	}
 
 	function add(order: InternalOrder): DepthChange | null {
@@ -52,7 +46,7 @@ export function createOrderbook({
 		if (qty <= 0 || price <= 0) throw new Error("Invalid qty or price");
 
 		const book = getBook(symbol);
-		const marketSide: Side = side === "BUY" ? "bids" : "asks";
+		const marketSide: BookSide = side === "BUY" ? "bids" : "asks";
 		const remainingQty = qty - filledQty;
 		const priceLevel = book[marketSide].get(price);
 
@@ -87,7 +81,7 @@ export function createOrderbook({
 		if (qty <= 0 || price <= 0) throw new Error("Invalid qty or price");
 
 		const book = getBook(symbol);
-		const marketSide: Side = side === "BUY" ? "bids" : "asks";
+		const marketSide: BookSide = side === "BUY" ? "bids" : "asks";
 		const priceLevel = book[marketSide].get(price);
 		if (!priceLevel) throw new Error("Invalid price");
 
@@ -110,18 +104,18 @@ export function createOrderbook({
 		return side === "BUY" ? book.bestAsk : book.bestBid;
 	}
 
-	function getLevel(symbol: string, side: Side, price: bigint): PriceLevel | undefined {
+	function getLevel(symbol: string, side: BookSide, price: bigint): PriceLevel | undefined {
 		return getBook(symbol)[side].get(price);
 	}
 
-	function listPrices(symbol: string, side: Side): bigint[] {
+	function listPrices(symbol: string, side: BookSide): bigint[] {
 		const prices = [...getBook(symbol)[side].keys()];
 		return side === "bids"
 			? prices.sort((a, b) => (a > b ? -1 : a < b ? 1 : 0))
 			: prices.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 	}
 
-	function settleLevel(symbol: string, side: Side, price: bigint, totalQty: bigint) {
+	function settleLevel(symbol: string, side: BookSide, price: bigint, totalQty: bigint) {
 		const book = getBook(symbol);
 		const priceLevel = book[side].get(price);
 		if (!priceLevel) throw new Error("Invalid price");
@@ -139,23 +133,21 @@ export function createOrderbook({
 		emitDepthChange(symbol, side, price, totalQty);
 	}
 
-	function getDepth(symbol: string) {
+	function getDepth(symbol: string, limit?: number) {
 		const book = getBook(symbol);
+		const max = limit ?? Number.POSITIVE_INFINITY;
 
-		const bids = [...book.bids.entries()]
-			.map(([price, level]) => ({ price, qty: level.totalQty }))
-			.sort((a, b) => (a.price > b.price ? -1 : 1))
-			.map(({ price, qty }) => ({ price: price.toString(), qty: qty.toString() }));
-
-		const asks = [...book.asks.entries()]
-			.map(([price, level]) => ({ price, qty: level.totalQty }))
-			.sort((a, b) => (a.price < b.price ? -1 : 1))
-			.map(({ price, qty }) => ({ price: price.toString(), qty: qty.toString() }));
+		const toLevels = (entries: [bigint, PriceLevel][], side: BookSide): DepthLevel[] =>
+			entries
+				.map(([price, level]) => ({ price, qty: level.totalQty }))
+				.sort((a, b) => (side === "bids" ? (a.price > b.price ? -1 : 1) : a.price < b.price ? -1 : 1))
+				.slice(0, max)
+				.map(({ price, qty }) => ({ price: price.toString(), qty: qty.toString() }));
 
 		return {
 			symbol,
-			bids,
-			asks,
+			bids: toLevels([...book.bids.entries()], "bids"),
+			asks: toLevels([...book.asks.entries()], "asks"),
 			lastUpdateId: depthRevision,
 			timestamp: Date.now(),
 		};
@@ -176,4 +168,4 @@ export function createOrderbook({
 	};
 }
 
-export type OrderbookModule = ReturnType<typeof createOrderbook>;
+export type BookModule = ReturnType<typeof createBook>;

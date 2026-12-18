@@ -1,9 +1,9 @@
-import { createBalances } from "./modules/balance";
-import { createEvents } from "./modules/event";
-import { createMarkets } from "./modules/market";
-import { createOrderbook } from "./modules/orderbook";
-import { createOrders, type MatchResult } from "./modules/order";
-import { createTrades } from "./modules/trade";
+import { createBalance } from "./modules/balance";
+import { createEvent } from "./modules/event";
+import { createMarket } from "./modules/market";
+import { createBook } from "./modules/book";
+import { createOrder, type MatchResult } from "./modules/order";
+import { createTrade } from "./modules/trade";
 import type { Fill, InternalOrder, MarketMetadata, RestingOrder } from "./types/domain";
 
 export interface EngineOptions {
@@ -12,21 +12,20 @@ export interface EngineOptions {
 }
 
 export function createEngine(options: EngineOptions = {}) {
-	const events = createEvents();
-	const markets = createMarkets();
-	const orderbook = createOrderbook({ markets, events });
-	const balances = createBalances({ markets, orderbook, events });
-	const trades = createTrades({ markets, limit: options.recentTradesLimit });
+	const event = createEvent();
+	const market = createMarket();
+	const book = createBook({ market, event });
+	const balance = createBalance({ market, book, event });
+	const trade = createTrade({ market, limit: options.recentTradesLimit });
 
-	// Central matching logic
 	function match(order: InternalOrder): MatchResult {
 		let remainingQty = order.qty - order.filledQty;
-		const market = markets.get(order.symbol);
+		const marketMeta = market.get(order.symbol);
 		const affectedOrders: RestingOrder[] = [];
 		const fills: Fill[] = [];
 
 		while (remainingQty > 0n) {
-			const bestPrice = orderbook.getBestPrice(order.symbol, order.side);
+			const bestPrice = book.getBestPrice(order.symbol, order.side);
 			if (bestPrice === null) break;
 
 			if (order.type === "LIMIT") {
@@ -40,7 +39,7 @@ export function createEngine(options: EngineOptions = {}) {
 			}
 
 			const matchSide = order.side === "BUY" ? "asks" : "bids";
-			const priceLevel = orderbook.getLevel(order.symbol, matchSide, bestPrice);
+			const priceLevel = book.getLevel(order.symbol, matchSide, bestPrice);
 			if (!priceLevel) break;
 
 			while (remainingQty > 0n && priceLevel.orders.length > 0) {
@@ -69,11 +68,11 @@ export function createEngine(options: EngineOptions = {}) {
 					createdAt: Date.now(),
 				};
 
-				const cost = (bestPrice * matchQty) / 10n ** BigInt(market.qtyPrecision);
+				const cost = (bestPrice * matchQty) / 10n ** BigInt(marketMeta.qtyPrecision);
 				if (order.side === "BUY") order.spentAmount += cost;
 				else restingOrder.spentAmount += cost;
 
-				trades.record(fill);
+				trade.record(fill);
 				fills.push(fill);
 				priceLevel.totalQty -= matchQty;
 
@@ -86,11 +85,11 @@ export function createEngine(options: EngineOptions = {}) {
 				}
 			}
 
-			orderbook.settleLevel(order.symbol, matchSide, bestPrice, priceLevel.totalQty);
+			book.settleLevel(order.symbol, matchSide, bestPrice, priceLevel.totalQty);
 		}
 
 		if (remainingQty > 0n && order.type === "LIMIT") {
-			orderbook.add(order);
+			book.add(order);
 		}
 
 		return {
@@ -101,32 +100,43 @@ export function createEngine(options: EngineOptions = {}) {
 		};
 	}
 
-	const orders = createOrders({ markets, balances, orderbook, events, match });
+	const order = createOrder({ market, balance, book, event, match });
 
-	if (options.markets) markets.configure(options.markets);
+	if (options.markets) market.configure(options.markets);
 
 	return {
-		orders,
-		trades,
-		balances,
-		orderbook,
-		markets,
-		events,
-		configure(metadata: MarketMetadata[]) {
-			markets.configure(metadata);
-			orderbook.reset();
-			balances.reset();
-			trades.reset();
-			orders.reset();
-			events.clearEvents();
+		market: {
+			configure: market.configure,
+			get: market.get,
+			list: market.list,
+			has: market.has,
+		},
+		balance: {
+			get: balance.get,
+			deposit: balance.deposit,
+			initialize: balance.initialize,
+		},
+		order: {
+			place: order.place,
+			cancel: order.cancel,
+			get: order.get,
+			listOpen: order.listOpen,
+		},
+		trade: {
+			list: trade.list,
+		},
+		book: {
+			getDepth: book.getDepth,
+		},
+		event: {
+			on: event.on,
+			onAny: event.onAny,
 		},
 		reset() {
-			markets.reset();
-			orderbook.reset();
-			balances.reset();
-			trades.reset();
-			orders.reset();
-			events.clearEvents();
+			book.reset();
+			balance.reset();
+			trade.reset();
+			order.reset();
 		},
 	};
 }

@@ -1,11 +1,13 @@
 import type z from "zod";
-import type { orderPayloadSchema } from "../schema";
+import type { placeOrderSchema } from "../schema";
 
 export type Side = "BUY" | "SELL";
 export type OrderType = "LIMIT" | "MARKET";
 export type OrderStatus = "OPEN" | "PARTIALLY_FILLED" | "FILLED" | "CANCELLED";
 export type UserBalance = Record<string, Balance>;
-export type CreateOrderInput = z.infer<typeof orderPayloadSchema>;
+
+export type PlaceOrderInput = z.infer<typeof placeOrderSchema>;
+export type CreateOrderInput = PlaceOrderInput;
 
 export interface Balance {
 	available: bigint;

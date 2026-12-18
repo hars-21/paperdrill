@@ -9,7 +9,7 @@ beforeEach(() => {
 });
 
 test("empty orderbook", async () => {
-	const depth = engine.orderbook.getDepth("BTC_USD");
+	const depth = engine.book.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",
@@ -47,7 +47,7 @@ test("bids sorted highest first", async () => {
 		qty: 20000n,
 	});
 
-	const depth = engine.orderbook.getDepth("BTC_USD");
+	const depth = engine.book.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",
@@ -98,7 +98,7 @@ test("asks sorted lowest first", async () => {
 		qty: 20000n,
 	});
 
-	const depth = engine.orderbook.getDepth("BTC_USD");
+	const depth = engine.book.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",
@@ -140,7 +140,7 @@ test("same price orders should be grouped", async () => {
 		qty: 50000n,
 	});
 
-	const depth = engine.orderbook.getDepth("BTC_USD");
+	const depth = engine.book.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",
@@ -174,7 +174,7 @@ test("filled orders should not appear", async () => {
 		qty: 50000n,
 	});
 
-	const depth = engine.orderbook.getDepth("BTC_USD");
+	const depth = engine.book.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",
@@ -195,7 +195,7 @@ test("cancelled orders should not appear", async () => {
 	});
 	cancelOrder(engine, "1", order.id);
 
-	const depth = engine.orderbook.getDepth("BTC_USD");
+	const depth = engine.book.getDepth("BTC_USD");
 
 	expect(depth).toMatchObject({
 		symbol: "BTC_USD",

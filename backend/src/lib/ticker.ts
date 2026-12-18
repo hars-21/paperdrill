@@ -17,7 +17,7 @@ export interface RawTicker {
 export function getTicker(symbol: string): RawTicker {
 	const now = Date.now();
 	const windowStart = now - TICKER_WINDOW_MS;
-	const trades = engine.trades
+	const trades = engine.trade
 		.list(symbol)
 		.filter((trade) => trade.createdAt >= windowStart);
 

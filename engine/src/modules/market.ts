@@ -1,6 +1,6 @@
 import type { MarketMetadata } from "../types/domain";
 
-export function createMarkets() {
+export function createMarket() {
 	const markets = new Map<string, MarketMetadata>();
 	const assets = new Set<string>();
 
@@ -28,10 +28,13 @@ export function createMarkets() {
 	return {
 		configure,
 		get,
-		requireAsset,
+		has(symbol: string) {
+			return markets.has(symbol);
+		},
 		hasAsset(asset: string) {
 			return assets.has(asset);
 		},
+		requireAsset,
 		list(): readonly MarketMetadata[] {
 			return [...markets.values()];
 		},
@@ -42,4 +45,4 @@ export function createMarkets() {
 	};
 }
 
-export type MarketsModule = ReturnType<typeof createMarkets>;
+export type MarketModule = ReturnType<typeof createMarket>;

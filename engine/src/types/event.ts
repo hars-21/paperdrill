@@ -24,7 +24,6 @@ export interface DepthEvent extends DepthChange {
 export type BalanceChangeReason =
 	| "initialized"
 	| "deposited"
-	| "credited"
 	| "order.locked"
 	| "order.released"
 	| "fill.settled";

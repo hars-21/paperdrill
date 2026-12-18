@@ -26,7 +26,7 @@ test("cancel open limit order", async () => {
 		status: "CANCELLED",
 	});
 
-	expect(engine.orderbook.getDepth("BTC_USD")).toMatchObject({
+	expect(engine.book.getDepth("BTC_USD")).toMatchObject({
 		symbol: "BTC_USD",
 		bids: [],
 		asks: [],
@@ -61,7 +61,7 @@ test("cancel partially filled order", async () => {
 		status: "CANCELLED",
 	});
 
-	expect(engine.orderbook.getDepth("BTC_USD")).toMatchObject({
+	expect(engine.book.getDepth("BTC_USD")).toMatchObject({
 		symbol: "BTC_USD",
 		bids: [],
 		asks: [],
@@ -108,7 +108,7 @@ test("cancel already cancelled order", async () => {
 	cancelOrder(engine, "1", order.id);
 
 	const result = cancelOrder(engine, "1", order.id);
-	expect(result).toMatchObject({ message: "Order already cancelled" });
+	expect(result).toMatchObject({ id: order.id, status: "CANCELLED" });
 });
 
 test("cancel unknown order", async () => {
