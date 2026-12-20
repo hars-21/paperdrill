@@ -1,7 +1,9 @@
 import type { IncomingMessage } from "http";
 import WebSocket, { WebSocketServer } from "ws";
 import type { EngineEvent } from "../../../engine/src/types/event";
+import { config } from "../config";
 import { engine } from "../lib/engine";
+import { readGuestCookie } from "../lib/guest";
 import { getTicker } from "../lib/ticker";
 import { deriveCandle } from "../lib/candle";
 import { bigintReplacer } from "./convert";
@@ -122,7 +124,11 @@ export function subscribeEngineEvents() {
 
 export function subscriptionHandler(server: WebSocketServer) {
 	server.on("connection", (socket, request: IncomingMessage) => {
-		ownedChannels.set(socket, new Set());
+		const channels = new Set<string>();
+		ownedChannels.set(socket, channels);
+
+		const guestId = readGuestCookie(request.headers.cookie, config.guest.secret);
+		if (guestId) channels.add(accountChannel(guestId));
 
 		socket.on("message", (data) => {
 			try {

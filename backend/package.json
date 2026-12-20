@@ -22,17 +22,14 @@
 		"typescript": "^5"
 	},
 	"dependencies": {
-		"@better-auth/prisma-adapter": "^1.7.25",
 		"@prisma/adapter-pg": "^7.8.0",
 		"@prisma/client": "^7.8.0",
 		"@sentry/bun": "^10.74.0",
-		"better-auth": "^1.7.25",
 		"cors": "^2.8.6",
 		"dotenv": "^17.4.2",
 		"express": "^5.2.1",
 		"express-rate-limit": "^8.6.1",
 		"pg": "^8.20.0",
-		"resend": "^6.22.1",
 		"ws": "^8.21.0",
 		"zod": "^4.4.3"
 	}

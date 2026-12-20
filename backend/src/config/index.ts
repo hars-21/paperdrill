@@ -8,14 +8,7 @@ const envSchema = z.object({
 	CORS_ORIGIN: z.string(),
 
 	DATABASE_URL: z.string(),
-
-	BETTER_AUTH_SECRET: z.string().min(1),
-	BETTER_AUTH_URL: z.string().optional(),
-	GOOGLE_CLIENT_ID: z.string().optional(),
-	GOOGLE_CLIENT_SECRET: z.string().optional(),
-
-	RESEND_API_KEY: z.string().trim().min(1).optional(),
-	EMAIL_FROM: z.string().trim().min(1).optional(),
+	GUEST_SECRET: z.string().min(16),
 
 	RATE_LIMIT_ENABLED: z
 		.string()
@@ -23,8 +16,6 @@ const envSchema = z.object({
 		.default(true),
 	RATE_LIMIT_API_MAX: z.coerce.number().default(600),
 	RATE_LIMIT_API_WINDOW_MS: z.coerce.number().default(60000),
-	RATE_LIMIT_AUTH_MAX: z.coerce.number().default(10),
-	RATE_LIMIT_AUTH_WINDOW_MS: z.coerce.number().default(15 * 60000),
 	RATE_LIMIT_ORDER_MAX: z.coerce.number().default(30),
 	RATE_LIMIT_ORDER_WINDOW_MS: z.coerce.number().default(60000),
 
@@ -46,13 +37,14 @@ export const config = {
 		url: env.CORS_ORIGIN.split(",")[0],
 	},
 
-	resend: {
-		apiKey: env.RESEND_API_KEY,
-		from: env.EMAIL_FROM,
-	},
-
 	db: {
 		url: env.DATABASE_URL,
+	},
+
+	guest: {
+		secret: env.GUEST_SECRET,
+		cookieName: "pd_guest",
+		maxAgeMs: 365 * 24 * 60 * 60 * 1000,
 	},
 
 	rateLimit: {
@@ -61,21 +53,10 @@ export const config = {
 			max: env.RATE_LIMIT_API_MAX,
 			windowMs: env.RATE_LIMIT_API_WINDOW_MS,
 		},
-		auth: {
-			max: env.RATE_LIMIT_AUTH_MAX,
-			windowMs: env.RATE_LIMIT_AUTH_WINDOW_MS,
-		},
 		order: {
 			max: env.RATE_LIMIT_ORDER_MAX,
 			windowMs: env.RATE_LIMIT_ORDER_WINDOW_MS,
 		},
-	},
-
-	auth: {
-		betterAuthSecret: env.BETTER_AUTH_SECRET,
-		betterAuthUrl: env.BETTER_AUTH_URL ?? `http://localhost:${env.PORT}`,
-		googleClientId: env.GOOGLE_CLIENT_ID,
-		googleClientSecret: env.GOOGLE_CLIENT_SECRET,
 	},
 
 	cors: {

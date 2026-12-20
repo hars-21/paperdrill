@@ -124,6 +124,9 @@ export function createEngine(options: EngineOptions = {}) {
 		},
 		trade: {
 			list: trade.list,
+			restore(fills: readonly Fill[]) {
+				for (const fill of fills) trade.record(fill);
+			},
 		},
 		book: {
 			getDepth: book.getDepth,

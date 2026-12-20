@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { requireAuth } from "../middleware/auth";
 import { asyncHandler } from "../utils/asyncHandler";
 import {
 	getOpenOrders,
@@ -12,8 +11,8 @@ import { orderLimiter } from "../middleware/rateLimit";
 
 export const orderRouter = Router();
 
-orderRouter.get("/", requireAuth, asyncHandler(getOrders));
-orderRouter.get("/open", requireAuth, asyncHandler(getOpenOrders));
-orderRouter.get("/:orderId", requireAuth, asyncHandler(getOrderById));
-orderRouter.post("/", requireAuth, orderLimiter, asyncHandler(createOrder));
-orderRouter.delete("/:orderId", requireAuth, orderLimiter, asyncHandler(cancelOrder));
+orderRouter.get("/", asyncHandler(getOrders));
+orderRouter.get("/open", asyncHandler(getOpenOrders));
+orderRouter.get("/:orderId", asyncHandler(getOrderById));
+orderRouter.post("/", orderLimiter, asyncHandler(createOrder));
+orderRouter.delete("/:orderId", orderLimiter, asyncHandler(cancelOrder));

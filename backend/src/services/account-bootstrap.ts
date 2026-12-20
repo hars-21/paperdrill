@@ -1,5 +1,3 @@
-import { prisma } from "../db";
-import { engine } from "../lib/engine";
 import { assetPrecision } from "../store/market";
 import { toBigInt } from "../utils/convert";
 
@@ -13,16 +11,4 @@ export function starterBalanceAmount(): bigint {
 	}
 
 	return toBigInt(STARTER_BALANCE_AMOUNT, precision);
-}
-
-export async function initializeBalance(userId: string, amount: bigint) {
-	engine.balance.initialize(userId, STARTER_BALANCE_ASSET, amount);
-}
-
-/** A verified Google email should satisfy PaperDrill's email verification check. */
-export async function ensureGoogleUserVerified(userId: string) {
-	await prisma.user.updateMany({
-		where: { id: userId, emailVerified: false },
-		data: { emailVerified: true },
-	});
 }

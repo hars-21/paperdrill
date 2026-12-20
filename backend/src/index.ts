@@ -4,16 +4,15 @@ import { config } from "./config";
 import { createAppServer } from "./server";
 import { logger } from "./utils/logger";
 import { prisma } from "./db";
-import { loadMarkets, marketStore } from "./store/market";
-import { engine } from "./lib/engine";
+import { bootstrap } from "./lib/bootstrap";
+import { waitForPersistence } from "./lib/persistence";
 import { subscribeEngineEvents } from "./utils/websocket";
 import { flushSentry } from "./instrument";
 
 const { httpServer, wss } = createAppServer();
 
 async function main() {
-	await loadMarkets();
-	engine.market.configure([...marketStore.values()]);
+	await bootstrap();
 	subscribeEngineEvents();
 
 	httpServer.listen(config.app.port, () => {
@@ -42,6 +41,7 @@ async function gracefulShutdown(signal: string) {
 	}
 
 	try {
+		await waitForPersistence();
 		await prisma.$disconnect();
 	} catch (err) {
 		logger.error("Error disconnecting Prisma", err);

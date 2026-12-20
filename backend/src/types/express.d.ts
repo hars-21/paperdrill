@@ -4,8 +4,6 @@ declare global {
 			requestId: string;
 			user?: {
 				id: string;
-				email: string;
-				emailVerified: boolean;
 			};
 		}
 	}

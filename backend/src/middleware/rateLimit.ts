@@ -19,8 +19,6 @@ function createLimiter(windowMs: number, limit: number) {
 
 export const apiLimiter = createLimiter(config.rateLimit.api.windowMs, config.rateLimit.api.max);
 
-export const authLimiter = createLimiter(config.rateLimit.auth.windowMs, config.rateLimit.auth.max);
-
 export const orderLimiter = createLimiter(
 	config.rateLimit.order.windowMs,
 	config.rateLimit.order.max,
