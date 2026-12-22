@@ -27,7 +27,6 @@ import {
 	useTradeHistory,
 } from "@/hooks/use-account";
 import { useBalance } from "@/hooks/use-balance";
-import { usePortfolio } from "@/hooks/use-portfolio";
 import { cn } from "@/lib/utils";
 import { formatDateTime, formatPrice, formatQty } from "@/utils/format";
 import { AssetIcon, assetNames } from "../icons/asset-icon";
@@ -420,7 +419,7 @@ function ActivityFilters({
 										{market.baseAsset}/{market.quoteAsset}
 									</span>
 									{marketValue === market.symbol ? (
-									<Check className="size-3.5 text-high-emphasis" />
+										<Check className="size-3.5 text-high-emphasis" />
 									) : null}
 								</DropdownMenuRadioItem>
 							))}
@@ -510,9 +509,7 @@ export function DataPanel({ loading = false, symbol, showBalances = true }: Data
 	const [selectedAsset, setSelectedAsset] = useState<string | null>(null);
 	const activityParam = searchParams.get("activity");
 	const availableTabs = showBalances ? ALL_TABS : ACTIVITY_TABS;
-	const tab: Tab = availableTabs.includes(activityParam as Tab)
-		? (activityParam as Tab)
-		: "open";
+	const tab: Tab = availableTabs.includes(activityParam as Tab) ? (activityParam as Tab) : "open";
 	const search = searchParams.get("q") ?? "";
 	const marketParam = searchParams.get("market");
 	const currentMarketOnly = Boolean(symbol) && (marketParam === null || marketParam === "current");
@@ -562,7 +559,6 @@ export function DataPanel({ loading = false, symbol, showBalances = true }: Data
 		error: balanceError,
 		refresh: refreshBalances,
 	} = useBalance({ enabled: authenticated && showBalances });
-	const { portfolio } = usePortfolio({ enabled: authenticated && showBalances });
 	const {
 		openOrders,
 		loading: openOrdersLoading,
@@ -676,62 +672,6 @@ export function DataPanel({ loading = false, symbol, showBalances = true }: Data
 		[markets],
 	);
 
-	const balanceDetails = useMemo<BalanceDetail[]>(() => {
-		const positions = new Map(portfolio?.positions.map((position) => [position.asset, position]));
-		const portfolioEquity = Number(portfolio?.equity ?? 0);
-		return Object.entries(balances)
-			.filter(([, balance]) => Number(balance.available) > 0 || Number(balance.locked) > 0)
-			.map(([asset, balance]) => {
-				const position = positions.get(asset);
-				const isQuote = asset === portfolio?.quoteAsset;
-				const available = balance.available ?? "0";
-				const locked = balance.locked ?? "0";
-				const total = String(Number(available) + Number(locked));
-				const value = isQuote ? total : (position?.value ?? null);
-				return {
-					asset,
-					available,
-					locked,
-					total,
-					precision: precisionForAsset(asset),
-					pricePrecision: pricePrecisionForAsset(asset),
-					markPrice: isQuote ? "1" : (position?.markPrice ?? null),
-					value,
-					allocation:
-						value && portfolioEquity > 0 ? (Number(value) / portfolioEquity) * 100 : null,
-					marketSymbol: markets.find((market) => market.baseAsset === asset)?.symbol ?? null,
-					averageCost: isQuote ? null : (position?.averageCost ?? null),
-					costBasis: isQuote ? null : (position?.costBasis ?? null),
-					realizedPnl: isQuote ? null : (position?.realizedPnl ?? null),
-					unrealizedPnl: isQuote ? null : (position?.unrealizedPnl ?? null),
-					unrealizedPnlPercent: isQuote ? null : (position?.unrealizedPnlPercent ?? null),
-					totalPnl: isQuote
-						? null
-						: combinedPnl(
-								position?.realizedPnl ?? null,
-								position?.unrealizedPnl ?? null,
-							),
-					lastBuyPrice: isQuote ? null : (position?.lastBuyPrice ?? null),
-					lastBuyAt: isQuote ? null : (position?.lastBuyAt ?? null),
-					lastSellPrice: isQuote ? null : (position?.lastSellPrice ?? null),
-					lastSellAt: isQuote ? null : (position?.lastSellAt ?? null),
-					tradeCount: isQuote ? null : (position?.tradeCount ?? null),
-				};
-			})
-			.sort((left, right) => {
-				if (left.asset === portfolio?.quoteAsset) return -1;
-				if (right.asset === portfolio?.quoteAsset) return 1;
-				return Number(right.value ?? 0) - Number(left.value ?? 0);
-			});
-	}, [
-		balances,
-		markets,
-		portfolio,
-		precisionForAsset,
-		pricePrecisionForAsset,
-	]);
-	const selectedBalance = balanceDetails.find((entry) => entry.asset === selectedAsset) ?? null;
-
 	const resetFilters = () => {
 		updateView({ market: symbol ? "current" : "all", side: null, type: null, status: null });
 	};
@@ -819,11 +759,7 @@ export function DataPanel({ loading = false, symbol, showBalances = true }: Data
 									? `Your completed ${symbol.replace("_", "/")} trades will be recorded here.`
 									: "Your completed trades will be recorded here.",
 						};
-	const emptyView =
-		!loading &&
-		!activeDataLoading &&
-		!activeDataError &&
-		(tab === "balance" ? balanceDetails.length === 0 : visibleData.length === 0);
+	const emptyView = !loading && !activeDataLoading && !activeDataError && visibleData.length === 0;
 
 	if (loading && !authenticated) {
 		return (
@@ -998,13 +934,6 @@ export function DataPanel({ loading = false, symbol, showBalances = true }: Data
 								: "Please try again in a moment."
 						}
 					/>
-				) : tab === "balance" ? (
-					<BalanceLedger
-						entries={balanceDetails}
-						quoteAsset={portfolio?.quoteAsset ?? "USD"}
-						portfolioValue={portfolio?.equity ?? null}
-						onSelect={setSelectedAsset}
-					/>
 				) : visibleData.length === 0 ? (
 					<EmptyState title={emptyState.title} description={emptyState.description} />
 				) : tab === "trades" ? (
@@ -1054,15 +983,6 @@ export function DataPanel({ loading = false, symbol, showBalances = true }: Data
 				pendingLabel="Cancelling…"
 				pending={cancelOrder.isPending}
 				onConfirm={() => void handleCancel()}
-			/>
-
-			<AssetDetailsSheet
-				detail={selectedBalance}
-				quoteAsset={portfolio?.quoteAsset ?? "USD"}
-				open={selectedBalance !== null}
-				onOpenChange={(open) => {
-					if (!open) setSelectedAsset(null);
-				}}
 			/>
 		</div>
 	);
@@ -1130,9 +1050,7 @@ function MobileOrderList({
 								</p>
 							</div>
 							<div className="text-right">
-								<p className="text-[11px] text-medium-emphasis">
-									{open ? "Filled" : "Average"}
-								</p>
+								<p className="text-[11px] text-medium-emphasis">{open ? "Filled" : "Average"}</p>
 								<p className="mt-1 truncate text-xs font-medium text-high-emphasis tabular-nums">
 									{open
 										? `${formatQty(order.filledQty, market?.qtyPrecision)} / ${formatQty(order.qty, market?.qtyPrecision)}`
@@ -1210,10 +1128,7 @@ function MobileTradeList({
 							<div className="text-right">
 								<p className="text-[11px] text-medium-emphasis">Value</p>
 								<p className="mt-1 truncate text-xs font-medium text-high-emphasis tabular-nums">
-									{formatPrice(
-										Number(trade.price) * Number(trade.qty),
-										market?.pricePrecision,
-									)}
+									{formatPrice(Number(trade.price) * Number(trade.qty), market?.pricePrecision)}
 								</p>
 							</div>
 						</div>
@@ -1257,109 +1172,109 @@ function OrderTable({
 				onCancel={onCancel}
 			/>
 			<Table className="hidden table-fixed min-w-260 lg:table">
-			<colgroup>
-				<col className="w-36" />
-				<col className="w-20" />
-				<col className="w-18" />
-				<col className="w-28" />
-				<col className="w-28" />
-				<col className="w-36" />
-				{!open && <col className="w-28" />}
-				<col className="w-28" />
-				<col className="w-36" />
-				{open && <col className="w-24" />}
-			</colgroup>
-			<TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:bg-l1">
-				<TableRow className="hover:bg-transparent">
-					<TableHead className="px-3">Market</TableHead>
-					<TableHead>Type</TableHead>
-					<TableHead>Side</TableHead>
-					<SortableHead
-						field="price"
-						label="Price"
-						activeField={sortField}
-						direction={sortDirection}
-						onSort={onSort}
-						className="text-right"
-					/>
-					<SortableHead
-						field="quantity"
-						label="Qty"
-						activeField={sortField}
-						direction={sortDirection}
-						onSort={onSort}
-						className="text-right"
-					/>
-					<TableHead className="text-right">Filled / Total</TableHead>
-					{!open && <TableHead className="text-right">Avg Price</TableHead>}
-					<TableHead className="text-right">Status</TableHead>
-					<SortableHead
-						field="time"
-						label="Time"
-						activeField={sortField}
-						direction={sortDirection}
-						onSort={onSort}
-						className={cn("text-right", !open && "px-3")}
-					/>
-					{open && <TableHead className="px-3 text-right">Action</TableHead>}
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{orders.map((order) => {
-					const market = marketFor(order.symbol);
-					return (
-						<TableRow key={order.id} className="hover:bg-l2/40">
-							<MarketCell symbol={order.symbol} market={market} />
-							<TableCell className="font-normal text-medium-emphasis">
-								{titleCase(order.type)}
-							</TableCell>
-							<TableCell className={sideClass(order.side)}>{titleCase(order.side)}</TableCell>
-							<TableCell className="text-right">
-								{order.type === "MARKET"
-									? "Market"
-									: formatPrice(order.price, market?.pricePrecision)}
-							</TableCell>
-							<TableCell className="text-right">
-								{formatQty(order.qty, market?.qtyPrecision)}
-							</TableCell>
-							<TableCell className="text-right">
-								{formatQty(order.filledQty, market?.qtyPrecision)} /{" "}
-								{formatQty(order.qty, market?.qtyPrecision)}
-							</TableCell>
-							{!open && (
-								<TableCell className="text-right">
-									{formatPrice(order.averagePrice, market?.pricePrecision)}
+				<colgroup>
+					<col className="w-36" />
+					<col className="w-20" />
+					<col className="w-18" />
+					<col className="w-28" />
+					<col className="w-28" />
+					<col className="w-36" />
+					{!open && <col className="w-28" />}
+					<col className="w-28" />
+					<col className="w-36" />
+					{open && <col className="w-24" />}
+				</colgroup>
+				<TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:bg-l1">
+					<TableRow className="hover:bg-transparent">
+						<TableHead className="px-3">Market</TableHead>
+						<TableHead>Type</TableHead>
+						<TableHead>Side</TableHead>
+						<SortableHead
+							field="price"
+							label="Price"
+							activeField={sortField}
+							direction={sortDirection}
+							onSort={onSort}
+							className="text-right"
+						/>
+						<SortableHead
+							field="quantity"
+							label="Qty"
+							activeField={sortField}
+							direction={sortDirection}
+							onSort={onSort}
+							className="text-right"
+						/>
+						<TableHead className="text-right">Filled / Total</TableHead>
+						{!open && <TableHead className="text-right">Avg Price</TableHead>}
+						<TableHead className="text-right">Status</TableHead>
+						<SortableHead
+							field="time"
+							label="Time"
+							activeField={sortField}
+							direction={sortDirection}
+							onSort={onSort}
+							className={cn("text-right", !open && "px-3")}
+						/>
+						{open && <TableHead className="px-3 text-right">Action</TableHead>}
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{orders.map((order) => {
+						const market = marketFor(order.symbol);
+						return (
+							<TableRow key={order.id} className="hover:bg-l2/40">
+								<MarketCell symbol={order.symbol} market={market} />
+								<TableCell className="font-normal text-medium-emphasis">
+									{titleCase(order.type)}
 								</TableCell>
-							)}
-							<TableCell className={cn("text-right", orderStatusClass(order.status))}>
-								{titleCase(order.status)}
-							</TableCell>
-							<TableCell
-								className={cn(
-									"text-right text-xs font-normal text-medium-emphasis",
-									!open && "px-3",
+								<TableCell className={sideClass(order.side)}>{titleCase(order.side)}</TableCell>
+								<TableCell className="text-right">
+									{order.type === "MARKET"
+										? "Market"
+										: formatPrice(order.price, market?.pricePrecision)}
+								</TableCell>
+								<TableCell className="text-right">
+									{formatQty(order.qty, market?.qtyPrecision)}
+								</TableCell>
+								<TableCell className="text-right">
+									{formatQty(order.filledQty, market?.qtyPrecision)} /{" "}
+									{formatQty(order.qty, market?.qtyPrecision)}
+								</TableCell>
+								{!open && (
+									<TableCell className="text-right">
+										{formatPrice(order.averagePrice, market?.pricePrecision)}
+									</TableCell>
 								)}
-							>
-								{formatDateTime(order.createdAt)}
-							</TableCell>
-							{open && (
-								<TableCell className="text-right">
-									<Button
-										type="button"
-										variant="ghost"
-										size="xs"
-										disabled={!canCancel || cancelling === order.id}
-										onClick={() => onCancel(order)}
-										className="text-medium-emphasis hover:bg-red-bg/40 hover:text-red-text"
-									>
-										{cancelling === order.id ? "Cancelling…" : "Cancel"}
-									</Button>
+								<TableCell className={cn("text-right", orderStatusClass(order.status))}>
+									{titleCase(order.status)}
 								</TableCell>
-							)}
-						</TableRow>
-					);
-				})}
-			</TableBody>
+								<TableCell
+									className={cn(
+										"text-right text-xs font-normal text-medium-emphasis",
+										!open && "px-3",
+									)}
+								>
+									{formatDateTime(order.createdAt)}
+								</TableCell>
+								{open && (
+									<TableCell className="text-right">
+										<Button
+											type="button"
+											variant="ghost"
+											size="xs"
+											disabled={!canCancel || cancelling === order.id}
+											onClick={() => onCancel(order)}
+											className="text-medium-emphasis hover:bg-red-bg/40 hover:text-red-text"
+										>
+											{cancelling === order.id ? "Cancelling…" : "Cancel"}
+										</Button>
+									</TableCell>
+								)}
+							</TableRow>
+						);
+					})}
+				</TableBody>
 			</Table>
 		</>
 	);
@@ -1382,73 +1297,73 @@ function TradeHistoryTable({
 		<>
 			<MobileTradeList trades={trades} marketFor={marketFor} />
 			<Table className="hidden table-fixed min-w-208 lg:table">
-			<colgroup>
-				<col className="w-36" />
-				<col className="w-18" />
-				<col className="w-28" />
-				<col className="w-28" />
-				<col className="w-28" />
-				<col className="w-24" />
-				<col className="w-40" />
-			</colgroup>
-			<TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:bg-l1">
-				<TableRow className="hover:bg-transparent">
-					<TableHead className="px-3">Market</TableHead>
-					<TableHead>Side</TableHead>
-					<SortableHead
-						field="price"
-						label="Price"
-						activeField={sortField}
-						direction={sortDirection}
-						onSort={onSort}
-						className="text-right"
-					/>
-					<SortableHead
-						field="quantity"
-						label="Qty"
-						activeField={sortField}
-						direction={sortDirection}
-						onSort={onSort}
-						className="text-right"
-					/>
-					<TableHead className="text-right">Value</TableHead>
-					<TableHead className="text-right">Liquidity</TableHead>
-					<SortableHead
-						field="time"
-						label="Time"
-						activeField={sortField}
-						direction={sortDirection}
-						onSort={onSort}
-						className="px-3 text-right"
-					/>
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{trades.map((trade) => {
-					const market = marketFor(trade.symbol);
-					return (
-						<TableRow key={trade.id} className="hover:bg-l2/40">
-							<MarketCell symbol={trade.symbol} market={market} />
-							<TableCell className={sideClass(trade.side)}>{titleCase(trade.side)}</TableCell>
-							<TableCell className="text-right">
-								{formatPrice(trade.price, market?.pricePrecision)}
-							</TableCell>
-							<TableCell className="text-right">
-								{formatQty(trade.qty, market?.qtyPrecision)}
-							</TableCell>
-							<TableCell className="text-right">
-								{formatPrice(Number(trade.price) * Number(trade.qty), market?.pricePrecision)}
-							</TableCell>
-							<TableCell className="text-right font-normal text-medium-emphasis">
-								{trade.isMaker ? "Maker" : "Taker"}
-							</TableCell>
-							<TableCell className="px-3 text-right text-xs font-normal text-medium-emphasis">
-								{formatDateTime(trade.createdAt)}
-							</TableCell>
-						</TableRow>
-					);
-				})}
-			</TableBody>
+				<colgroup>
+					<col className="w-36" />
+					<col className="w-18" />
+					<col className="w-28" />
+					<col className="w-28" />
+					<col className="w-28" />
+					<col className="w-24" />
+					<col className="w-40" />
+				</colgroup>
+				<TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:bg-l1">
+					<TableRow className="hover:bg-transparent">
+						<TableHead className="px-3">Market</TableHead>
+						<TableHead>Side</TableHead>
+						<SortableHead
+							field="price"
+							label="Price"
+							activeField={sortField}
+							direction={sortDirection}
+							onSort={onSort}
+							className="text-right"
+						/>
+						<SortableHead
+							field="quantity"
+							label="Qty"
+							activeField={sortField}
+							direction={sortDirection}
+							onSort={onSort}
+							className="text-right"
+						/>
+						<TableHead className="text-right">Value</TableHead>
+						<TableHead className="text-right">Liquidity</TableHead>
+						<SortableHead
+							field="time"
+							label="Time"
+							activeField={sortField}
+							direction={sortDirection}
+							onSort={onSort}
+							className="px-3 text-right"
+						/>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{trades.map((trade) => {
+						const market = marketFor(trade.symbol);
+						return (
+							<TableRow key={trade.id} className="hover:bg-l2/40">
+								<MarketCell symbol={trade.symbol} market={market} />
+								<TableCell className={sideClass(trade.side)}>{titleCase(trade.side)}</TableCell>
+								<TableCell className="text-right">
+									{formatPrice(trade.price, market?.pricePrecision)}
+								</TableCell>
+								<TableCell className="text-right">
+									{formatQty(trade.qty, market?.qtyPrecision)}
+								</TableCell>
+								<TableCell className="text-right">
+									{formatPrice(Number(trade.price) * Number(trade.qty), market?.pricePrecision)}
+								</TableCell>
+								<TableCell className="text-right font-normal text-medium-emphasis">
+									{trade.isMaker ? "Maker" : "Taker"}
+								</TableCell>
+								<TableCell className="px-3 text-right text-xs font-normal text-medium-emphasis">
+									{formatDateTime(trade.createdAt)}
+								</TableCell>
+							</TableRow>
+						);
+					})}
+				</TableBody>
 			</Table>
 		</>
 	);
@@ -1621,21 +1536,13 @@ function AssetDetailsSheet({
 						</div>
 						{totalPnl != null ? (
 							<div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-								<span
-									className={cn(
-										"text-sm font-semibold tabular-nums",
-										toneClass(totalPnl),
-									)}
-								>
+								<span className={cn("text-sm font-semibold tabular-nums", toneClass(totalPnl))}>
 									{signedMoney(totalPnl)} {quoteAsset}
 								</span>
 								<span className="text-xs text-medium-emphasis">total PnL</span>
 								{unrealizedPercent != null ? (
 									<span
-										className={cn(
-											"text-xs font-medium tabular-nums",
-											toneClass(unrealizedPercent),
-										)}
+										className={cn("text-xs font-medium tabular-nums", toneClass(unrealizedPercent))}
 									>
 										({signedPercent(unrealizedPercent)} unrealised)
 									</span>
@@ -1664,8 +1571,8 @@ function AssetDetailsSheet({
 
 					{isCash ? (
 						<p className="mt-5 text-sm leading-relaxed text-medium-emphasis">
-							Cash funds your trades and has no cost basis. Average buy price and PnL apply
-							once you hold a traded asset.
+							Cash funds your trades and has no cost basis. Average buy price and PnL apply once you
+							hold a traded asset.
 						</p>
 					) : (
 						<>
@@ -1689,20 +1596,14 @@ function AssetDetailsSheet({
 								/>
 								<DetailRow
 									label="Cost basis"
-									value={
-										detail.costBasis
-											? `${formatPrice(detail.costBasis)} ${quoteAsset}`
-											: "—"
-									}
+									value={detail.costBasis ? `${formatPrice(detail.costBasis)} ${quoteAsset}` : "—"}
 								/>
 								<DetailRow
 									label={`Per ${detail.asset} PnL`}
 									value={
 										<span className={toneClass(perUnitPnl)}>
 											{signedMoney(perUnitPnl, detail.pricePrecision)} {quoteAsset}
-											{perUnitPercent != null
-												? ` (${signedPercent(perUnitPercent)})`
-												: ""}
+											{perUnitPercent != null ? ` (${signedPercent(perUnitPercent)})` : ""}
 										</span>
 									}
 								/>

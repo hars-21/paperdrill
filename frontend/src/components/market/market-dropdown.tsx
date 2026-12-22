@@ -86,10 +86,7 @@ export function MarketDropdown({ symbol, base, quote, markets, tickers }: Market
 									key={m.id}
 									to={`/trade/${m.symbol}`}
 									aria-current={isCurrent ? "page" : undefined}
-									onClick={() => {
-										setOpen(false);
-										posthog.capture("market_selected", { symbol: m.symbol });
-									}}
+									onClick={() => setOpen(false)}
 									className={cn(
 										"flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer",
 										isCurrent ? "bg-l3" : "hover:bg-muted/30",

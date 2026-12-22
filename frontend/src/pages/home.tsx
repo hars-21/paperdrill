@@ -10,12 +10,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/context/AuthContext";
 import { useMarkets } from "@/context/MarketContext";
 import { useOpenOrders, useTradeHistory } from "@/hooks/use-account";
-import { usePortfolio } from "@/hooks/use-portfolio";
 import { useTickers } from "@/hooks/use-tickers";
-import { getAssetColor } from "@/lib/asset-colors";
 import { getLastTradeSymbol } from "@/lib/ux-preferences";
 import { cn } from "@/lib/utils";
-import type { Market, OrderRecord, Portfolio, Ticker, UserTrade } from "@/types";
+import type { Market, OrderRecord, Ticker, UserTrade } from "@/types";
 import { formatChange, formatDateTime, formatPrice, formatQty, formatVolume } from "@/utils/format";
 
 const MANAGEMENT_LINKS = [
@@ -209,184 +207,6 @@ function MarketFocus({
 	);
 }
 
-function AccountSnapshot({
-	portfolio,
-	loading,
-	openOrders,
-}: {
-	portfolio: Portfolio | null;
-	loading: boolean;
-	openOrders: number | null;
-}) {
-	const pnl = portfolio?.pnl == null ? null : Number(portfolio.pnl);
-	const equity = Number(portfolio?.equity ?? 0);
-	const positions = (portfolio?.positions ?? [])
-		.filter((position) => Number(position.value) > 0)
-		.sort((left, right) => Number(right.value) - Number(left.value));
-	const allocationRows = portfolio
-		? [
-				{
-					asset: portfolio.quoteAsset,
-					value: portfolio.cash,
-					cash: true,
-				},
-				...positions.map((position) => ({ ...position, cash: false })),
-			].filter((row) => Number(row.value) > 0)
-		: [];
-
-	return (
-		<section
-			className="flex flex-col overflow-hidden rounded-xl border border-border/60 bg-l1 shadow-sm"
-			aria-labelledby="account-snapshot-title"
-		>
-			<div className="flex items-center justify-between gap-4 border-b border-border/40 px-4 py-4 sm:px-5">
-				<div>
-					<h2 id="account-snapshot-title" className="text-sm font-semibold text-high-emphasis">
-						Your account
-					</h2>
-					<p className="mt-1 text-xs text-medium-emphasis">Credits and current performance.</p>
-				</div>
-				<Link
-					to="/portfolio"
-					className="text-xs font-medium text-high-emphasis underline-offset-4 hover:underline"
-				>
-					View portfolio
-				</Link>
-			</div>
-
-			<div className="flex flex-1 flex-col p-5 sm:p-6">
-				{loading ? (
-					<>
-						<Skeleton className="h-3 w-28" />
-						<Skeleton className="mt-3 h-10 w-56 max-w-full" />
-						<Skeleton className="mt-3 h-4 w-40" />
-					</>
-				) : (
-					<>
-						<p className="text-xs text-medium-emphasis">Portfolio value</p>
-						<p className="mt-2 text-3xl font-semibold tracking-tight text-high-emphasis tabular-nums">
-							{portfolio
-								? `${formatPrice(portfolio.equity)} ${portfolio.quoteAsset}`
-								: "Unavailable"}
-						</p>
-						{portfolio && pnl != null ? (
-							<div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-								<span
-									className={cn(
-										"font-semibold tabular-nums",
-										pnl >= 0 ? "text-green-text" : "text-red-text",
-									)}
-								>
-									{pnl > 0 ? "+" : ""}
-									{formatPrice(portfolio.pnl)} {portfolio.quoteAsset}
-								</span>
-								<span
-									className={cn(
-										"tabular-nums",
-										pnl >= 0 ? "text-green-text" : "text-red-text",
-									)}
-								>
-									{pnl > 0 ? "+" : ""}
-									{portfolio.pnlPercent}%
-								</span>
-							</div>
-						) : null}
-					</>
-				)}
-
-				{loading ? (
-					<>
-						<div className="mt-7 space-y-4 border-t border-border/40 pt-5">
-							<div className="flex items-center justify-between gap-3">
-								<Skeleton className="h-3 w-20" />
-								<Skeleton className="h-3 w-24" />
-							</div>
-							<Skeleton className="h-2 w-full rounded-full" />
-							<Skeleton className="h-3 w-40" />
-							<Skeleton className="h-3 w-32" />
-						</div>
-						<div className="mt-auto grid grid-cols-2 gap-4 border-t border-border/40 pt-5">
-							<div className="space-y-2">
-								<Skeleton className="h-3 w-20" />
-								<Skeleton className="h-4 w-28" />
-							</div>
-							<div className="ml-auto space-y-2">
-								<Skeleton className="h-3 w-20" />
-								<Skeleton className="ml-auto h-4 w-8" />
-							</div>
-						</div>
-					</>
-				) : (
-					<>
-						<div className="mt-7 border-t border-border/40 pt-5">
-							<div className="flex items-center justify-between gap-3">
-								<p className="text-xs font-medium text-high-emphasis">Capital split</p>
-								<p className="text-xs text-medium-emphasis">
-									{allocationRows.length}{" "}
-									{allocationRows.length === 1 ? "allocation" : "allocations"}
-								</p>
-							</div>
-							<div
-								className="mt-3 flex h-2 overflow-hidden rounded-full bg-l3/70"
-								role="img"
-								aria-label="Current portfolio allocation"
-							>
-								{allocationRows.map((row) => (
-									<span
-										key={row.asset}
-										style={{
-											width: `${equity > 0 ? (Number(row.value) / equity) * 100 : 0}%`,
-											backgroundColor: getAssetColor(row.asset) ?? "#71717A",
-										}}
-									/>
-								))}
-							</div>
-							<div className="mt-4 space-y-2.5">
-								{allocationRows.slice(0, 5).map((row) => (
-									<div key={row.asset} className="flex items-center gap-3">
-										<span
-											className="size-2 shrink-0 rounded-full"
-											style={{
-												backgroundColor: getAssetColor(row.asset) ?? "#71717A",
-											}}
-										/>
-										<span className="min-w-0 flex-1 truncate text-xs font-medium text-high-emphasis">
-											{row.asset}
-											{row.cash ? " cash" : ""}
-										</span>
-										<span className="text-xs text-medium-emphasis tabular-nums">
-											{equity > 0 ? ((Number(row.value) / equity) * 100).toFixed(1) : "0.0"}%
-										</span>
-									</div>
-								))}
-							</div>
-						</div>
-
-						<div className="mt-auto grid grid-cols-2 gap-4 border-t border-border/40 pt-5">
-							<div>
-								<p className="text-xs text-medium-emphasis">Cash</p>
-								<p className="mt-1.5 text-sm font-semibold text-high-emphasis tabular-nums">
-									{portfolio ? `${formatPrice(portfolio.cash)} ${portfolio.quoteAsset}` : "-"}
-								</p>
-							</div>
-							<div className="text-right">
-								<p className="text-xs text-medium-emphasis">Open orders</p>
-								{openOrders === null ? (
-									<Skeleton className="mt-1.5 ml-auto h-4 w-8" />
-								) : (
-									<p className="mt-1.5 text-sm font-semibold text-high-emphasis tabular-nums">
-										{openOrders}
-									</p>
-								)}
-							</div>
-						</div>
-					</>
-				)}
-			</div>
-		</section>
-	);
-}
-
 function ActivityFeed({
 	items,
 	markets,
@@ -456,7 +276,9 @@ function ActivityFeed({
 										{formatQty(item.qty, market?.qtyPrecision)} {baseAsset}
 									</p>
 									<p className="mt-0.5 text-xs text-medium-emphasis tabular-nums">
-										{item.price ? `at ${formatPrice(item.price, market?.pricePrecision)}` : "Market price"}
+										{item.price
+											? `at ${formatPrice(item.price, market?.pricePrecision)}`
+											: "Market price"}
 									</p>
 								</div>
 								<p className="hidden w-28 shrink-0 text-right text-xs text-low-emphasis sm:block">
@@ -545,7 +367,6 @@ export function HomePage() {
 	const { user, verified } = useAuth();
 	const { markets, loading: marketsLoading, error: marketsError } = useMarkets();
 	const { tickers, loading: tickersLoading, error: tickersError } = useTickers();
-	const { portfolio, loading: portfolioLoading, error: portfolioError } = usePortfolio();
 	const { openOrders, loading: openOrdersLoading, error: openOrdersError } = useOpenOrders();
 	const { trades, loading: tradesLoading, error: tradesError } = useTradeHistory(6);
 	const [selectedSymbol, setSelectedSymbol] = useState<string | null>(getLastTradeSymbol);
@@ -558,9 +379,9 @@ export function HomePage() {
 		() => new Map(markets.map((market) => [market.symbol, market])),
 		[markets],
 	);
-	const accountError = portfolioError ?? openOrdersError ?? tradesError;
+	const accountError = openOrdersError ?? tradesError;
 	const marketError = tickersError ?? marketsError;
-	const firstName = user?.name.trim().split(/\s+/)[0] ?? "trader";
+	const firstName = "trader";
 
 	return (
 		<Page>
@@ -581,8 +402,12 @@ export function HomePage() {
 
 				{!verified ? (
 					<InlineNotice className="rounded-xl border border-border/60 bg-l2/60">
-						Verify your email to place orders and create API keys. {" "}
-						<Link to="/verify-email" state={{ returnTo: "/home" }} className="font-medium text-high-emphasis underline underline-offset-4">
+						Verify your email to place orders and create API keys.{" "}
+						<Link
+							to="/verify-email"
+							state={{ returnTo: "/home" }}
+							className="font-medium text-high-emphasis underline underline-offset-4"
+						>
 							Verify email
 						</Link>
 					</InlineNotice>
@@ -602,11 +427,6 @@ export function HomePage() {
 						loading={marketsLoading || tickersLoading}
 						error={marketError}
 						onSelect={setSelectedSymbol}
-					/>
-					<AccountSnapshot
-						portfolio={portfolio}
-						loading={portfolioLoading}
-						openOrders={openOrdersLoading ? null : openOrders.length}
 					/>
 				</div>
 
