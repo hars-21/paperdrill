@@ -1,4 +1,4 @@
-import type { EngineEvent, OrderRecord } from "../../../../engine/src";
+import type { EngineEvent, OrderRecord } from "@paperdrill/engine";
 import { prisma } from "../db";
 import { engine } from "./engine";
 import { logger } from "../utils/logger";

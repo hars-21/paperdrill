@@ -6,7 +6,7 @@ import { toBigInt } from "../utils/convert";
 import { formatOrder, formatOrders, formatCancel } from "../utils/formatter";
 import { prisma } from "../db";
 import { logger } from "../utils/logger";
-import { sendApiError, sendEngineError } from "../utils/apiError";
+import { sendApiError } from "../utils/apiError";
 import { engine } from "../lib/engine";
 
 export async function createOrder(req: Request, res: Response) {

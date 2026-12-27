@@ -1,0 +1,15 @@
+{
+	"name": "paperdrill",
+	"private": true,
+	"workspaces": [
+		"apps/*",
+		"packages/*"
+	],
+	"scripts": {
+		"dev:api": "bun run --filter '@paperdrill/api' dev",
+		"dev:web": "bun run --filter '@paperdrill/web' dev",
+		"build": "bun run --filter '*' build",
+		"test": "bun run --filter '*' test",
+		"install:check": "bun install --frozen-lockfile"
+	}
+}
