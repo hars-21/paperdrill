@@ -1,66 +1,48 @@
 services:
-  backend:
-    expose:
-      - "8000"
-    depends_on:
-      redis:
-        condition: service_healthy
-      engine:
-        condition: service_healthy
-      worker:
-        condition: service_healthy
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "bun",
-          "-e",
-          "const r = await fetch('http://localhost:8000/health'); if (!r.ok) process.exit(1)",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+  api:
+    image: oven/bun:1
+    container_name: paperdrill-api
+    working_dir: /usr/src/app
 
-  engine:
-    depends_on:
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "bun",
-          "-e",
-          "const value = Number(await Bun.file('/tmp/health').text()); const age = Date.now() - value; if (!Number.isFinite(age) || age < 0 || age > 30000) process.exit(1)",
-        ]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
+    volumes:
+      - .:/usr/src/app
+      - /usr/src/app/node_modules
 
-  worker:
-    depends_on:
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "bun",
-          "-e",
-          "const value = Number(await Bun.file('/tmp/health').text()); const age = Date.now() - value; if (!Number.isFinite(age) || age < 0 || age > 30000) process.exit(1)",
-        ]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
+    command: sh -c "bun install && bun run db:generate && bun run dev:api"
 
-  redis:
-    image: redis:7.2
+    restart: unless-stopped
+
+    environment:
+      NODE_ENV: development
+      PORT: 8000
+      DATABASE_URL: ${DATABASE_URL}
+
+    ports:
+      - "8000:8000"
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    container_name: paperdrill-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
       timeout: 5s
-      retries: 3
+      retries: 5
       start_period: 10s
+
+volumes:
+  postgres_data:
