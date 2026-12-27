@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "http";
 import WebSocket, { WebSocketServer } from "ws";
-import type { EngineEvent } from "../../../engine/src/types/event";
+import type { EngineEvent } from "../../../../engine/src/types/event";
 import { config } from "../config";
 import { engine } from "../lib/engine";
 import { readGuestCookie } from "../lib/guest";

@@ -1,4 +1,4 @@
-import type { Fill } from "../../../engine/src/types/domain";
+import type { Fill } from "../../../../engine/src/types/domain";
 import { engine } from "./engine";
 
 export const CANDLE_INTERVALS = ["1m", "5m", "15m", "30m", "1H", "4H", "1D"] as const;

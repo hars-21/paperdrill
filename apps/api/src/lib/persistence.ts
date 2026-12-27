@@ -1,4 +1,4 @@
-import type { EngineEvent, OrderRecord } from "../../../engine/src";
+import type { EngineEvent, OrderRecord } from "../../../../engine/src";
 import { prisma } from "../db";
 import { engine } from "./engine";
 import { logger } from "../utils/logger";
@@ -80,7 +80,9 @@ export function subscribePersistence() {
 		if (!enabled || event.type === "depth.changed") return;
 		queue = queue
 			.then(() => apply(event))
-			.catch((error) => logger.error("Failed to persist engine event", { type: event.type, error }));
+			.catch((error) =>
+				logger.error("Failed to persist engine event", { type: event.type, error }),
+			);
 	});
 }
 
