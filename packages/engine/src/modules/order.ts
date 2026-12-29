@@ -90,7 +90,7 @@ export function createOrder({
 			const eventType = affected.status === "FILLED" ? "order.filled" : "order.partially_filled";
 
 			const affectedRecord = toWireOrder(
-				{ ...affected, lockedAmount: null },
+				affected,
 				affectedFills,
 				computeAveragePrice(affectedFills),
 			);

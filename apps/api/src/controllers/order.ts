@@ -6,7 +6,7 @@ import { toBigInt } from "../utils/convert";
 import { formatOrder, formatOrders, formatCancel } from "../utils/formatter";
 import { prisma } from "../db";
 import { logger } from "../utils/logger";
-import { sendApiError } from "../utils/apiError";
+import { sendApiError, sendEngineError } from "../utils/apiError";
 import { engine } from "../lib/engine";
 
 export async function createOrder(req: Request, res: Response) {
@@ -40,15 +40,21 @@ export async function createOrder(req: Request, res: Response) {
 	}
 	const id = crypto.randomUUID();
 
-	const response = engine.order.place({
-		id,
-		userId,
-		type,
-		side,
-		symbol,
-		price: scaledPrice?.toString() ?? null,
-		qty: scaledQty.toString(),
-	});
+	let response;
+	try {
+		response = engine.order.place({
+			id,
+			userId,
+			type,
+			side,
+			symbol,
+			price: scaledPrice?.toString() ?? null,
+			qty: scaledQty.toString(),
+		});
+	} catch (error) {
+		sendEngineError(res, error instanceof Error ? error.message : undefined);
+		return;
+	}
 
 	res.status(201).json(formatOrder(response));
 }
@@ -132,7 +138,13 @@ export async function cancelOrder(req: Request, res: Response) {
 	}
 
 	const { orderId } = parsedParams.data;
-	const response = engine.order.cancel(userId, orderId);
+	let response;
+	try {
+		response = engine.order.cancel(userId, orderId);
+	} catch (error) {
+		sendEngineError(res, error instanceof Error ? error.message : undefined);
+		return;
+	}
 
 	res.status(200).json(formatCancel(response));
 }

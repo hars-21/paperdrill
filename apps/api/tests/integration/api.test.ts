@@ -209,6 +209,14 @@ test("an order the guest cannot afford is rejected", async () => {
 	expect(res.body.error.code).toBe("INSUFFICIENT_BALANCE");
 });
 
+test("cancelling an unknown order returns 404", async () => {
+	const guest = await createGuest();
+
+	const res = await guest.request("DELETE", "/orders/unknown");
+	expect(res.status).toBe(404);
+	expect(res.body.error.code).toBe("ORDER_NOT_FOUND");
+});
+
 test("a restart keeps balances and refunds open orders", async () => {
 	const guest = await createGuest();
 	const order = await guest.request("POST", "/orders", restingOrder);
@@ -220,4 +228,29 @@ test("a restart keeps balances and refunds open orders", async () => {
 		USD: { available: "10000.00", locked: "0.00" },
 	});
 	expect((await guest.request("GET", `/orders/${order.body.id}`)).body.status).toBe("CANCELLED");
+}, 30_000);
+
+test("a restart refunds the unfilled part of a partly filled order", async () => {
+	const buyer = await createGuest();
+	const seller = await createGuest();
+	const order = { type: "LIMIT", symbol: "BTC_USD", price: "65000.00" };
+
+	// The buyer's bid is the best one, so the seller fills 0.01 of its 0.1 BTC.
+	await buyer.request("POST", "/orders", { ...order, side: "BUY", qty: "0.1" });
+	await seller.request("POST", "/orders", {
+		type: "MARKET",
+		side: "BUY",
+		symbol: "BTC_USD",
+		qty: "0.01",
+	});
+	const sale = await seller.request("POST", "/orders", { ...order, side: "SELL", qty: "0.01" });
+	expect(sale.body.status).toBe("FILLED");
+
+	await stopServer();
+	await startServer();
+
+	expect((await buyer.request("GET", "/balances")).body).toEqual({
+		USD: { available: "9350.00", locked: "0.00" },
+		BTC: { available: "0.0100", locked: "0.0000" },
+	});
 }, 30_000);
