@@ -65,6 +65,18 @@
         "tw-animate-css": "^1.4.0",
       },
     },
+    "benchmarks": {
+      "name": "@paperdrill/benchmarks",
+      "dependencies": {
+        "@paperdrill/engine": "2.0.0",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+      },
+      "peerDependencies": {
+        "typescript": "^5",
+      },
+    },
     "packages/engine": {
       "name": "@paperdrill/engine",
       "version": "2.0.0",
@@ -243,6 +255,8 @@
     "@oven/bun-windows-x64": ["@oven/bun-windows-x64@1.5.0", "", { "os": "win32", "cpu": "x64" }, "sha512-9iCXtcNoh0fpbjttB6ee1m2nAJ2RNQSWbL4gW9DYW5NQfn61Twx/y3E3Ht5vlyD5eN3DKd5DaNJjkhy/IZ3+Fg=="],
 
     "@paperdrill/api": ["@paperdrill/api@workspace:apps/api"],
+
+    "@paperdrill/benchmarks": ["@paperdrill/benchmarks@workspace:benchmarks"],
 
     "@paperdrill/engine": ["@paperdrill/engine@workspace:packages/engine"],
 

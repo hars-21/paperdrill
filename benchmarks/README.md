@@ -1,24 +1,45 @@
 # PaperDrill Benchmarks
 
-The benchmark suite measures the main exchange paths against an isolated test environment. It starts disposable PostgreSQL, Redis, backend, engine, and worker services and removes them after the run.
+The suite starts the real API on port 8002 and measures the main exchange paths. It uses its own `paperdrill_bench` database, which is dropped and recreated on every run. Development data is not touched.
 
 ## Run locally
 
-Docker and Bun are required.
+With the development stack running (`make up`):
 
 ```sh
 make bench
 ```
 
-## Current benchmarks
+## Benchmarks
 
-| Benchmark              |                   Default workload | What it measures                                                     |
-| ---------------------- | ---------------------------------: | -------------------------------------------------------------------- |
-| Unmatched limit orders |                      10,000 orders | HTTP order throughput and p95 latency while orders remain open       |
-| Matched limit orders   | 5,000 maker and 5,000 taker orders | HTTP throughput and p95 latency with one fill per taker              |
-| Single-order sweep     |                 1,000 maker orders | Time for one taker order to match 1,000 resting orders               |
-| WebSocket fan-out      |                    500 connections | Connection time, successful depth delivery, and p95 delivery latency |
+| Benchmark              | Default workload               | What it measures                                                    |
+| ---------------------- | ------------------------------ | ------------------------------------------------------------------- |
+| Engine only            | 100,000 orders                 | Matching throughput without HTTP or Postgres                        |
+| Unmatched limit orders | 10,000 orders                  | HTTP throughput and latency while orders stay open                  |
+| Matched limit orders   | 5,000 orders                   | HTTP throughput and latency with one fill per order                 |
+| Single-order sweep     | 1,000 resting orders           | Time for one order to fill 1,000 resting orders                     |
+| WebSocket fan-out      | 500 connections and 20 updates | Connection time, and latency from placing an order to each delivery |
 
-HTTP workloads use a default concurrency of 50. Every workload also performs correctness checks and fails when an order or expected delivery is unsuccessful.
+The API answers orders from memory and saves them to Postgres in the background. The order benchmarks also report how long Postgres needs to catch up after the last order.
 
-The defaults can be adjusted with `HTTP_CONCURRENCY`, `UNMATCHED_ORDERS`, `MATCHED_ORDERS`, `SWEEP_ORDERS`, `WS_CONNECTIONS`, and `WS_TIMEOUT_MS`.
+Any rejected order, unexpected order status, or missing WebSocket update fails the run.
+
+## Settings
+
+Change the workload with environment variables:
+
+| Variable           | Default | Maximum |
+| ------------------ | ------: | ------: |
+| `ENGINE_ORDERS`    | 100,000 |         |
+| `HTTP_CONCURRENCY` |      50 |         |
+| `UNMATCHED_ORDERS` |  10,000 |         |
+| `MATCHED_ORDERS`   |   5,000 |  10,000 |
+| `SWEEP_ORDERS`     |   1,000 |   1,000 |
+| `WS_CONNECTIONS`   |     500 |         |
+| `WS_UPDATES`       |      20 |         |
+
+```sh
+docker compose exec -e MATCHED_ORDERS=10000 api bun run bench
+```
+
+The load generator, API, and Postgres share one machine, so only compare results from the same hardware.

@@ -1,5 +1,5 @@
 
-.PHONY: up down restart logs logs-api shell db-shell generate migrate seed install setup test-integration
+.PHONY: up down restart logs logs-api shell db-shell generate migrate seed install setup test-integration bench
 
 # Docker
 up:
@@ -40,6 +40,10 @@ seed:
 # Tests
 test-integration:
 	docker compose exec api bun run test:integration
+
+# Benchmarks
+bench:
+	docker compose exec api bun run bench
 
 # Setup
 setup: up install generate migrate seed
