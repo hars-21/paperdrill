@@ -1,2090 +1,25 @@
 openapi: 3.1.0
 info:
-  title: PaperDrill REST API
-  version: 1.0.0
-  description: |
-    Trade PaperDrill credit markets and read live market data.
-
-    Prices, quantities, balances, and other decimal values are encoded as strings so clients do not lose precision.
+  title: PaperDrill API
+  version: "2.0.0"
+  description: >-
+    REST API for the PaperDrill trading simulator. Market data is public; order
+    and account endpoints use a signed guest session cookie.
 servers:
-  - url: https://api.paperdrill.dev/v1
-    description: Production
+  - url: http://localhost:8000/v1
+    description: Local development API
 tags:
-  - name: Market data
-    description: Public markets, tickers, candles, trades, and order-book snapshots.
-  - name: Trading
-    description: Create, inspect, and cancel orders with a scoped API key.
+  - name: Markets
+  - name: Orders
   - name: Account
-    description: Read balances, portfolio performance, and private trade history.
-  - name: Leaderboard
-    description: Live public standings and your personal ranking.
-  - name: Rewards
-    description: Starter and daily simulated-fund credit status and claims for signed-in users.
-paths:
-  /markets:
-    get:
-      operationId: listMarkets
-      summary: List markets
-      description: Returns every tradable market and its price and quantity precision.
-      tags: [Market data]
-      security: []
-      responses:
-        "200":
-          description: Markets returned successfully.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Market"
-              example:
-                data:
-                  - id: market_123
-                    name: Solana
-                    symbol: SOL_USD
-                    baseAsset: SOL
-                    quoteAsset: USD
-                    pricePrecision: 2
-                    qtyPrecision: 2
-        default:
-          $ref: "#/components/responses/RequestError"
-  /markets/tickers:
-    get:
-      operationId: listTickers
-      summary: List tickers
-      description: Returns the latest 24-hour ticker for every market.
-      tags: [Market data]
-      security: []
-      responses:
-        "200":
-          description: Tickers returned successfully.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Ticker"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /markets/{symbol}/ticker:
-    get:
-      operationId: getTicker
-      summary: Get a ticker
-      description: Returns the latest 24-hour ticker for one market.
-      tags: [Market data]
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Symbol"
-      responses:
-        "200":
-          description: Ticker returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Ticker"
-        "404":
-          $ref: "#/components/responses/MarketNotFound"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /markets/{symbol}/orderbook:
-    get:
-      operationId: getOrderBook
-      summary: Get an order-book snapshot
-      description: Returns an aggregated order-book snapshot for one market.
-      tags: [Market data]
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Symbol"
-      responses:
-        "200":
-          description: Order-book snapshot returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrderBook"
-        "404":
-          $ref: "#/components/responses/MarketNotFound"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /markets/{symbol}/trades:
-    get:
-      operationId: listPublicTrades
-      summary: List public trades
-      description: Returns recent public fills for one market, newest first.
-      tags: [Market data]
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Symbol"
-        - name: limit
-          in: query
-          description: Maximum number of trades to return.
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 500
-            default: 50
-      responses:
-        "200":
-          description: Trades returned successfully.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/PublicTrade"
-        "404":
-          $ref: "#/components/responses/MarketNotFound"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /markets/{symbol}/candles:
-    get:
-      operationId: listCandles
-      summary: List candles
-      description: Returns historical OHLCV candles in chronological order.
-      tags: [Market data]
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Symbol"
-        - name: interval
-          in: query
-          description: Candle interval.
-          schema:
-            type: string
-            enum: [1m, 5m, 15m, 30m, 1H, 4H, 1D]
-            default: 15m
-      responses:
-        "200":
-          description: Candles returned successfully.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Candle"
-        "404":
-          $ref: "#/components/responses/MarketNotFound"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /orders:
-    get:
-      operationId: listOrders
-      summary: List order history
-      description: |
-        Returns the caller's orders, newest first.
-
-        Requires the `ORDER_READ` scope.
-      tags: [Trading]
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - name: symbol
-          in: query
-          description: Return orders for this market only.
-          schema:
-            type: string
-          example: SOL_USD
-        - name: status
-          in: query
-          description: Return orders with this status only.
-          schema:
-            $ref: "#/components/schemas/OrderStatus"
-        - name: limit
-          in: query
-          description: Maximum number of orders to return.
-          schema:
-            type: integer
-            minimum: 1
-            default: 10
-        - name: page
-          in: query
-          description: One-based results page.
-          schema:
-            type: integer
-            minimum: 1
-            default: 1
-      responses:
-        "200":
-          description: Orders returned successfully.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Order"
-        default:
-          $ref: "#/components/responses/RequestError"
-    post:
-      operationId: createOrder
-      summary: Create an order
-      description: |
-        Creates a limit or market order. The account's email must be verified.
-
-        Requires the `ORDER_CREATE` scope.
-      tags: [Trading]
-      security:
-        - ApiKeyAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              oneOf:
-                - $ref: "#/components/schemas/LimitOrderRequest"
-                - $ref: "#/components/schemas/MarketOrderRequest"
-              discriminator:
-                propertyName: type
-            examples:
-              limit:
-                summary: Limit buy
-                value:
-                  symbol: SOL_USD
-                  side: BUY
-                  type: LIMIT
-                  price: "125.50"
-                  qty: "2.00"
-              market:
-                summary: Market buy
-                value:
-                  symbol: SOL_USD
-                  side: BUY
-                  type: MARKET
-                  qty: "1.00"
-      responses:
-        "201":
-          description: Order accepted by the matching engine.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Order"
-        "404":
-          $ref: "#/components/responses/MarketNotFound"
-        "422":
-          $ref: "#/components/responses/OrderRejected"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /orders/open:
-    get:
-      operationId: listOpenOrders
-      summary: List open orders
-      description: |
-        Returns every open and partially filled order owned by the caller.
-
-        Requires the `ORDER_READ` scope.
-      tags: [Trading]
-      security:
-        - ApiKeyAuth: []
-      responses:
-        "200":
-          description: Open orders returned successfully.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Order"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /orders/{orderId}:
-    get:
-      operationId: getOrder
-      summary: Get an order
-      description: |
-        Returns one order owned by the caller.
-
-        Requires the `ORDER_READ` scope.
-      tags: [Trading]
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - $ref: "#/components/parameters/OrderId"
-      responses:
-        "200":
-          description: Order returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Order"
-        "404":
-          $ref: "#/components/responses/OrderNotFound"
-        default:
-          $ref: "#/components/responses/RequestError"
-    delete:
-      operationId: cancelOrder
-      summary: Cancel an order
-      description: |
-        Cancels the unfilled portion of an open order. The account's email must be verified.
-
-        Requires the `ORDER_CANCEL` scope.
-      tags: [Trading]
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - $ref: "#/components/parameters/OrderId"
-      responses:
-        "200":
-          description: Order cancelled successfully.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - $ref: "#/components/schemas/CancelledOrder"
-                  - type: object
-                    required: [message]
-                    properties:
-                      message:
-                        type: string
-              examples:
-                cancelled:
-                  value:
-                    id: order_123
-                    symbol: SOL_USD
-                    status: CANCELLED
-                    side: BUY
-                    qty: "2.00"
-                    filledQty: "0.50"
-                    releasedFunds: "188.25"
-        "404":
-          $ref: "#/components/responses/OrderNotFound"
-        "409":
-          $ref: "#/components/responses/OrderNotCancellable"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /trades:
-    get:
-      operationId: listPrivateTrades
-      summary: List private trades
-      description: |
-        Returns fills involving the caller, newest first.
-
-        Requires the `ORDER_READ` scope.
-      tags: [Account]
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - name: limit
-          in: query
-          description: Maximum number of trades to return.
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 500
-            default: 100
-      responses:
-        "200":
-          description: Private trades returned successfully.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/PrivateTrade"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /balances:
-    get:
-      operationId: listBalances
-      summary: List balances
-      description: |
-        Returns available and locked balances, optionally filtered to one asset.
-
-        Requires the `ACCOUNT_READ` scope.
-      tags: [Account]
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - name: asset
-          in: query
-          description: Return this asset only.
-          schema:
-            type: string
-          example: USD
-      responses:
-        "200":
-          description: Balances returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Balances"
-              example:
-                USD:
-                  available: "9748.50"
-                  locked: "251.50"
-                SOL:
-                  available: "2.00"
-                  locked: "0.00"
-        "404":
-          $ref: "#/components/responses/AssetNotFound"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /balances/history:
-    get:
-      operationId: listBalanceHistory
-      summary: List balance history
-      description: |
-        Returns recorded balance movements newest first. Use `asset` and `reason`
-        to narrow the ledger. Requires the `ACCOUNT_READ` scope.
-      tags: [Account]
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - name: asset
-          in: query
-          description: Return movements for this asset only.
-          schema:
-            type: string
-          example: USD
-        - name: reason
-          in: query
-          description: Return movements with this reason only.
-          schema:
-            $ref: "#/components/schemas/BalanceChangeReason"
-        - name: page
-          in: query
-          description: Page number, starting at 1.
-          schema:
-            type: integer
-            minimum: 1
-            default: 1
-        - name: limit
-          in: query
-          description: Number of entries per page.
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
-      responses:
-        "200":
-          description: Balance history returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BalanceHistoryPage"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /balances/history/series:
-    get:
-      operationId: getBalanceHistorySeries
-      summary: Get balance history series
-      description: |
-        Returns a chart-ready balance trajectory for one asset or for the whole
-        account valued at current market prices. Requires the `ACCOUNT_READ` scope.
-      tags: [Account]
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - name: asset
-          in: query
-          description: Chart this asset only instead of the total account value.
-          schema:
-            type: string
-          example: USD
-        - name: range
-          in: query
-          description: Time window for the series.
-          schema:
-            type: string
-            enum: [24h, 7d, 30d, 90d, all]
-            default: 30d
-      responses:
-        "200":
-          description: Balance series returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BalanceSeries"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /portfolio:
-    get:
-      operationId: getPortfolio
-      summary: Get portfolio performance
-      description: |
-        Returns live cash, valued positions, weighted-average cost basis, and
-        realised and unrealised PnL. Requires the `ACCOUNT_READ` scope.
-
-        Positions are projected from fills by the worker. `source` reports
-        whether the response came from the live snapshot (`live`), the Postgres
-        projection (`projection`), or an engine fallback (`engine`). When
-        `partial` is `true`, at least one funded asset could not be priced and is
-        excluded from `equity`.
-      tags: [Account]
-      security:
-        - ApiKeyAuth: []
-      responses:
-        "200":
-          description: Portfolio returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Portfolio"
-        "503":
-          $ref: "#/components/responses/PortfolioUnavailable"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /portfolio/history:
-    get:
-      operationId: getPortfolioHistory
-      summary: Get portfolio history
-      description: |
-        Returns persisted portfolio snapshots for a chart. Recent history keeps
-        every minute; older rows are thinned to one per hour, day, and week, and
-        snapshots expire after one year. At most 2000 rows are read before the
-        response is downsampled to 120 chart points. Requires the `ACCOUNT_READ` scope.
-      tags: [Account]
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - name: range
-          in: query
-          description: Time window for the series. `all` covers retained history.
-          schema:
-            type: string
-            enum: [24h, 7d, 30d, 90d, all]
-            default: 30d
-        - name: limit
-          in: query
-          description: Maximum number of stored snapshots to read.
-          schema:
-            type: integer
-            minimum: 10
-            maximum: 5000
-            default: 2000
-      responses:
-        "200":
-          description: Portfolio history returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PortfolioHistory"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /portfolio/analytics:
-    get:
-      operationId: getPortfolioAnalytics
-      summary: Get portfolio analytics
-      description: |
-        Returns allocation, per-asset performance, trading statistics, and the
-        24-hour change in total PnL. Contribution changes are excluded from the
-        24-hour figure so deposits and withdrawals do not look like performance.
-        Requires the `ACCOUNT_READ` scope.
-      tags: [Account]
-      security:
-        - ApiKeyAuth: []
-      responses:
-        "200":
-          description: Portfolio analytics returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PortfolioAnalytics"
-        "503":
-          $ref: "#/components/responses/PortfolioUnavailable"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /portfolio/positions/{asset}:
-    get:
-      operationId: getPortfolioPosition
-      summary: Get portfolio position
-      description: |
-        Returns one asset's position, PnL breakdown, and trade statistics.
-        Requires the `ACCOUNT_READ` scope.
-      tags: [Account]
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - $ref: "#/components/parameters/AssetPath"
-      responses:
-        "200":
-          description: Position returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PortfolioPositionDetail"
-        "404":
-          $ref: "#/components/responses/PositionNotFound"
-        "503":
-          $ref: "#/components/responses/PortfolioUnavailable"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /portfolio/positions/{asset}/events:
-    get:
-      operationId: listPortfolioPositionEvents
-      summary: List position events
-      description: |
-        Returns the fill ledger used to project one asset's weighted-average cost
-        basis and realised PnL, newest first. Requires the `ACCOUNT_READ` scope.
-      tags: [Account]
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - $ref: "#/components/parameters/AssetPath"
-        - name: page
-          in: query
-          description: Page number, starting at 1.
-          schema:
-            type: integer
-            minimum: 1
-            default: 1
-        - name: limit
-          in: query
-          description: Number of events per page.
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
-      responses:
-        "200":
-          description: Position events returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PortfolioPositionEvents"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /leaderboard:
-    get:
-      operationId: getLeaderboard
-      summary: Get the live leaderboard
-      description: |
-        Returns live standings for verified traders, ranked by portfolio return
-        over the selected window. Returns exclude deposits and credits, so a
-        contribution does not look like performance. Rankings update as worker
-        snapshots arrive; the endpoint reads the in-memory projection and does
-        not rely on a periodic database refresh.
-
-        Accounts younger than the selected range are ranked from inception. Each
-        entry includes a downsampled portfolio history for charting.
-      tags: [Leaderboard]
-      security: []
-      parameters:
-        - name: range
-          in: query
-          description: Ranking window.
-          schema:
-            type: string
-            enum: [24h, 7d, 30d, all]
-            default: all
-        - name: limit
-          in: query
-          description: Number of entries per page.
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 25
-        - name: offset
-          in: query
-          description: Number of entries to skip.
-          schema:
-            type: integer
-            minimum: 0
-            maximum: 10000
-            default: 0
-      responses:
-        "200":
-          description: Leaderboard returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LeaderboardResponse"
-        "503":
-          $ref: "#/components/responses/LeaderboardUnavailable"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /leaderboard/me:
-    get:
-      operationId: getMyLeaderboardEntry
-      summary: Get your leaderboard standing
-      description: |
-        Returns your live standing and portfolio history for the selected
-        window. Requires a signed-in session. If you are not yet ranked, the
-        response reports the reason (`EMAIL_NOT_VERIFIED`, `NO_TRADES`, or
-        `NOT_CALCULATED`).
-      tags: [Leaderboard]
-      security:
-        - SessionAuth: []
-      parameters:
-        - name: range
-          in: query
-          description: Ranking window.
-          schema:
-            type: string
-            enum: [24h, 7d, 30d, all]
-            default: all
-      responses:
-        "200":
-          description: Your standing, or an eligibility reason.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MyLeaderboardResponse"
-        "401":
-          description: A signed-in session is required.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "503":
-          $ref: "#/components/responses/LeaderboardUnavailable"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /rewards:
-    get:
-      operationId: getRewards
-      summary: Get your rewards
-      description: |
-        Returns your starter and daily simulated-fund credit status and your 20 most recent credits.
-        Requires a signed-in session. No API key scope applies.
-      tags: [Rewards]
-      security:
-        - SessionAuth: []
-      responses:
-        "200":
-          description: Rewards returned successfully.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RewardsSummary"
-        "401":
-          description: A signed-in session is required.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        default:
-          $ref: "#/components/responses/RequestError"
-  /rewards/{kind}/claim:
-    post:
-      operationId: claimReward
-      summary: Claim a reward
-      description: |
-        Claims either the one-time starter credit (`initial`) or the current UTC day's credit (`daily`).
-        Requires a signed-in session. No API key scope applies.
-      tags: [Rewards]
-      security:
-        - SessionAuth: []
-      parameters:
-        - $ref: "#/components/parameters/RewardKindPath"
-      responses:
-        "200":
-          description: Claim processed. The response reports when the reward was already applied.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - $ref: "#/components/schemas/InitialRewardClaim"
-                  - $ref: "#/components/schemas/DailyRewardClaim"
-        "401":
-          description: A signed-in session is required.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "403":
-          description: The account is not eligible for this reward.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "409":
-          description: Setup is incomplete or the reward cannot be claimed yet.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "503":
-          description: The credit is temporarily unavailable.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        default:
-          $ref: "#/components/responses/RequestError"
 components:
   securitySchemes:
-    ApiKeyAuth:
-      type: apiKey
-      in: header
-      name: x-api-key
-      description: A scoped API key created in the PaperDrill dashboard.
-    SessionAuth:
+    guestCookie:
       type: apiKey
       in: cookie
-      name: token
-      description: Session cookie set by the sign-in flow.
-  parameters:
-    Symbol:
-      name: symbol
-      in: path
-      required: true
-      description: Market symbol in underscore form.
-      schema:
-        type: string
-      example: SOL_USD
-    OrderId:
-      name: orderId
-      in: path
-      required: true
-      description: Order identifier.
-      schema:
-        type: string
-      example: order_123
-    AssetPath:
-      name: asset
-      in: path
-      required: true
-      description: Asset code. Matching is case-insensitive.
-      schema:
-        type: string
-      example: BTC
-    RewardKindPath:
-      name: kind
-      in: path
-      required: true
-      description: Reward to claim.
-      schema:
-        $ref: "#/components/schemas/RewardKind"
+      name: pd_guest
   schemas:
-    DecimalString:
-      type: string
-      pattern: '^\d+(\.\d+)?$'
-      description: A non-negative decimal encoded as a string.
-      example: "125.50"
-    SignedDecimalString:
-      type: string
-      pattern: '^[+-]?\d+(\.\d+)?$'
-      description: A signed decimal encoded as a string.
-      example: "+3.40"
-    NullableDecimalString:
-      oneOf:
-        - $ref: "#/components/schemas/DecimalString"
-        - type: "null"
-    NullableSignedDecimalString:
-      oneOf:
-        - $ref: "#/components/schemas/SignedDecimalString"
-        - type: "null"
-    Side:
-      type: string
-      enum: [BUY, SELL]
-    OrderType:
-      type: string
-      enum: [LIMIT, MARKET]
-    OrderStatus:
-      type: string
-      enum: [OPEN, PARTIALLY_FILLED, FILLED, CANCELLED]
-    Market:
-      type: object
-      required: [id, name, symbol, baseAsset, quoteAsset, pricePrecision, qtyPrecision]
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-        symbol:
-          type: string
-          example: SOL_USD
-        baseAsset:
-          type: string
-          example: SOL
-        quoteAsset:
-          type: string
-          example: USD
-        pricePrecision:
-          type: integer
-          minimum: 0
-        qtyPrecision:
-          type: integer
-          minimum: 0
-    Ticker:
-      type: object
-      required:
-        - event
-        - symbol
-        - lastPrice
-        - openPrice
-        - high
-        - low
-        - volume
-        - quoteVolume
-        - priceChange
-        - priceChangePercent
-        - timestamp
-      properties:
-        event:
-          type: string
-          const: ticker
-        symbol:
-          type: string
-          example: SOL_USD
-        lastPrice:
-          $ref: "#/components/schemas/NullableDecimalString"
-        openPrice:
-          $ref: "#/components/schemas/NullableDecimalString"
-        high:
-          $ref: "#/components/schemas/NullableDecimalString"
-        low:
-          $ref: "#/components/schemas/NullableDecimalString"
-        volume:
-          $ref: "#/components/schemas/NullableDecimalString"
-        quoteVolume:
-          $ref: "#/components/schemas/NullableDecimalString"
-        priceChange:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        priceChangePercent:
-          type: [number, "null"]
-        timestamp:
-          type: string
-          format: date-time
-      example:
-        event: ticker
-        symbol: SOL_USD
-        lastPrice: "125.50"
-        openPrice: "122.10"
-        high: "128.00"
-        low: "120.25"
-        volume: "340.50"
-        quoteVolume: "42540.75"
-        priceChange: "+3.40"
-        priceChangePercent: 2.78
-        timestamp: "2026-09-19T12:00:00.000Z"
-    DepthLevel:
-      type: object
-      required: [price, qty]
-      properties:
-        price:
-          $ref: "#/components/schemas/DecimalString"
-        qty:
-          $ref: "#/components/schemas/DecimalString"
-    OrderBook:
-      type: object
-      required: [symbol, bids, asks, lastUpdateId, timestamp]
-      properties:
-        symbol:
-          type: string
-        bids:
-          type: array
-          description: Price levels sorted from highest to lowest.
-          items:
-            $ref: "#/components/schemas/DepthLevel"
-        asks:
-          type: array
-          description: Price levels sorted from lowest to highest.
-          items:
-            $ref: "#/components/schemas/DepthLevel"
-        lastUpdateId:
-          type: integer
-        timestamp:
-          type: integer
-          format: int64
-          description: Unix milliseconds.
-    PublicTrade:
-      type: object
-      required:
-        - id
-        - symbol
-        - price
-        - qty
-        - buyOrderId
-        - sellOrderId
-        - buyerId
-        - sellerId
-        - isBuyerMaker
-        - createdAt
-      properties:
-        id:
-          type: string
-        symbol:
-          type: string
-        price:
-          $ref: "#/components/schemas/DecimalString"
-        qty:
-          $ref: "#/components/schemas/DecimalString"
-        buyOrderId:
-          type: string
-        sellOrderId:
-          type: string
-        buyerId:
-          type: string
-        sellerId:
-          type: string
-        isBuyerMaker:
-          type: boolean
-        createdAt:
-          type: integer
-          format: int64
-          description: Unix milliseconds.
-    Candle:
-      type: object
-      required: [time, symbol, open, high, low, close, volume]
-      properties:
-        time:
-          type: integer
-          format: int64
-          description: Candle start time in Unix milliseconds.
-        symbol:
-          type: string
-        open:
-          $ref: "#/components/schemas/DecimalString"
-        high:
-          $ref: "#/components/schemas/DecimalString"
-        low:
-          $ref: "#/components/schemas/DecimalString"
-        close:
-          $ref: "#/components/schemas/DecimalString"
-        volume:
-          $ref: "#/components/schemas/DecimalString"
-    LimitOrderRequest:
-      type: object
-      additionalProperties: false
-      required: [symbol, side, type, price, qty]
-      properties:
-        symbol:
-          type: string
-          example: SOL_USD
-        side:
-          $ref: "#/components/schemas/Side"
-        type:
-          type: string
-          const: LIMIT
-        price:
-          $ref: "#/components/schemas/DecimalString"
-        qty:
-          $ref: "#/components/schemas/DecimalString"
-    MarketOrderRequest:
-      type: object
-      additionalProperties: false
-      required: [symbol, side, type, qty]
-      properties:
-        symbol:
-          type: string
-          example: SOL_USD
-        side:
-          $ref: "#/components/schemas/Side"
-        type:
-          type: string
-          const: MARKET
-        qty:
-          $ref: "#/components/schemas/DecimalString"
-    Order:
-      type: object
-      required: [id, userId, symbol, side, type, status, qty, filledQty, createdAt]
-      properties:
-        id:
-          type: string
-        userId:
-          type: string
-        symbol:
-          type: string
-        side:
-          $ref: "#/components/schemas/Side"
-        type:
-          $ref: "#/components/schemas/OrderType"
-        status:
-          $ref: "#/components/schemas/OrderStatus"
-        price:
-          $ref: "#/components/schemas/DecimalString"
-          description: Present for limit orders.
-        qty:
-          $ref: "#/components/schemas/DecimalString"
-        filledQty:
-          $ref: "#/components/schemas/DecimalString"
-        averagePrice:
-          $ref: "#/components/schemas/DecimalString"
-          description: Present after at least one fill.
-        createdAt:
-          type: string
-          format: date-time
-      example:
-        id: order_123
-        userId: user_123
-        symbol: SOL_USD
-        side: BUY
-        type: LIMIT
-        status: PARTIALLY_FILLED
-        price: "125.50"
-        qty: "2.00"
-        filledQty: "0.50"
-        averagePrice: "125.25"
-        createdAt: "2026-09-19T10:00:00.000Z"
-    CancelledOrder:
-      type: object
-      required: [id, symbol, status, side, qty, filledQty, releasedFunds]
-      properties:
-        id:
-          type: string
-        symbol:
-          type: string
-        status:
-          type: string
-          const: CANCELLED
-        side:
-          $ref: "#/components/schemas/Side"
-        qty:
-          $ref: "#/components/schemas/DecimalString"
-        filledQty:
-          $ref: "#/components/schemas/DecimalString"
-        releasedFunds:
-          $ref: "#/components/schemas/DecimalString"
-    PrivateTrade:
-      type: object
-      required: [id, symbol, price, qty, side, isMaker, orderId, createdAt]
-      properties:
-        id:
-          type: string
-        symbol:
-          type: string
-        price:
-          $ref: "#/components/schemas/DecimalString"
-        qty:
-          $ref: "#/components/schemas/DecimalString"
-        side:
-          $ref: "#/components/schemas/Side"
-        isMaker:
-          type: boolean
-        orderId:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-    Balance:
-      type: object
-      required: [available, locked]
-      properties:
-        available:
-          $ref: "#/components/schemas/DecimalString"
-        locked:
-          $ref: "#/components/schemas/DecimalString"
-    Balances:
-      type: object
-      additionalProperties:
-        $ref: "#/components/schemas/Balance"
-    RewardKind:
-      type: string
-      enum: [initial, daily]
-    InitialRewardState:
-      type: object
-      required: [asset, amount, claimed, available, claimedAt]
-      properties:
-        asset:
-          type: string
-          example: USD
-        amount:
-          $ref: "#/components/schemas/DecimalString"
-        claimed:
-          type: boolean
-        available:
-          type: boolean
-        claimedAt:
-          oneOf:
-            - type: string
-              format: date-time
-            - type: "null"
-    DailyRewardState:
-      type: object
-      required:
-        - asset
-        - amount
-        - eligible
-        - claimedToday
-        - pending
-        - creditDate
-        - nextEligibleAt
-      properties:
-        asset:
-          type: string
-          example: USD
-        amount:
-          $ref: "#/components/schemas/DecimalString"
-        eligible:
-          type: boolean
-        claimedToday:
-          type: boolean
-        pending:
-          type: boolean
-        creditDate:
-          type: string
-          format: date
-          description: UTC date for the claim window.
-        nextEligibleAt:
-          type: string
-          format: date-time
-    RewardsHistoryItem:
-      type: object
-      required: [id, kind, asset, amount, createdAt]
-      properties:
-        id:
-          type: string
-        kind:
-          type: string
-          enum: [INITIAL, DAILY]
-        asset:
-          type: string
-          example: USD
-        amount:
-          $ref: "#/components/schemas/DecimalString"
-        createdAt:
-          type: string
-          format: date-time
-    RewardsSummary:
-      type: object
-      required: [initial, daily, history]
-      properties:
-        initial:
-          $ref: "#/components/schemas/InitialRewardState"
-        daily:
-          $ref: "#/components/schemas/DailyRewardState"
-        history:
-          type: array
-          items:
-            $ref: "#/components/schemas/RewardsHistoryItem"
-    InitialRewardClaim:
-      type: object
-      required: [claimed, asset, amount]
-      properties:
-        claimed:
-          type: boolean
-          description: False when the starter credit was already applied.
-        asset:
-          type: string
-          example: USD
-        amount:
-          $ref: "#/components/schemas/DecimalString"
-    DailyRewardClaim:
-      type: object
-      required: [credited, asset, amount, creditDate, nextEligibleAt]
-      properties:
-        credited:
-          type: boolean
-          description: False when today's credit was already applied.
-        asset:
-          type: string
-          example: USD
-        amount:
-          $ref: "#/components/schemas/DecimalString"
-        creditDate:
-          type: string
-          format: date
-        nextEligibleAt:
-          type: string
-          format: date-time
-    BalanceChangeReason:
-      type: string
-      enum:
-        - initialized
-        - deposited
-        - credited
-        - order.locked
-        - order.released
-        - fill.settled
-    BalanceHistoryEntry:
-      type: object
-      required:
-        - id
-        - asset
-        - available
-        - locked
-        - total
-        - deltaAvailable
-        - deltaLocked
-        - deltaTotal
-        - reason
-        - occurredAt
-      properties:
-        id:
-          type: string
-        asset:
-          type: string
-        available:
-          $ref: "#/components/schemas/DecimalString"
-        locked:
-          $ref: "#/components/schemas/DecimalString"
-        total:
-          $ref: "#/components/schemas/DecimalString"
-        deltaAvailable:
-          $ref: "#/components/schemas/SignedDecimalString"
-        deltaLocked:
-          $ref: "#/components/schemas/SignedDecimalString"
-        deltaTotal:
-          $ref: "#/components/schemas/SignedDecimalString"
-        reason:
-          $ref: "#/components/schemas/BalanceChangeReason"
-        referenceId:
-          oneOf:
-            - type: string
-            - type: "null"
-        symbol:
-          oneOf:
-            - type: string
-            - type: "null"
-        occurredAt:
-          type: string
-          format: date-time
-    BalanceHistoryAsset:
-      type: object
-      required: [asset, available, locked, total, netChange, entryCount, lastChangedAt]
-      properties:
-        asset:
-          type: string
-        available:
-          $ref: "#/components/schemas/DecimalString"
-        locked:
-          $ref: "#/components/schemas/DecimalString"
-        total:
-          $ref: "#/components/schemas/DecimalString"
-        netChange:
-          $ref: "#/components/schemas/SignedDecimalString"
-        entryCount:
-          type: integer
-        lastChangedAt:
-          oneOf:
-            - type: string
-              format: date-time
-            - type: "null"
-    BalanceHistoryPage:
-      type: object
-      required: [entries, pagination, assets, filtered]
-      properties:
-        entries:
-          type: array
-          items:
-            $ref: "#/components/schemas/BalanceHistoryEntry"
-        pagination:
-          type: object
-          required: [page, limit, total, totalPages, hasNextPage, hasPreviousPage]
-          properties:
-            page:
-              type: integer
-            limit:
-              type: integer
-            total:
-              type: integer
-            totalPages:
-              type: integer
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-        assets:
-          type: array
-          items:
-            $ref: "#/components/schemas/BalanceHistoryAsset"
-        filtered:
-          type: object
-          required: [entryCount, netChange]
-          properties:
-            entryCount:
-              type: integer
-            netChange:
-              oneOf:
-                - $ref: "#/components/schemas/SignedDecimalString"
-                - type: "null"
-    BalanceSeriesPoint:
-      type: object
-      required: [at, available, locked, total]
-      properties:
-        at:
-          type: string
-          format: date-time
-        available:
-          $ref: "#/components/schemas/DecimalString"
-        locked:
-          $ref: "#/components/schemas/DecimalString"
-        total:
-          $ref: "#/components/schemas/DecimalString"
-    BalanceSeries:
-      type: object
-      required: [mode, asset, unit, precision, partial, range, from, to, points, current, change]
-      properties:
-        mode:
-          type: string
-          enum: [asset, total]
-        asset:
-          oneOf:
-            - type: string
-            - type: "null"
-        unit:
-          type: string
-        precision:
-          type: integer
-        partial:
-          type: boolean
-        range:
-          type: string
-          enum: [24h, 7d, 30d, 90d, all]
-        from:
-          type: string
-          format: date-time
-        to:
-          type: string
-          format: date-time
-        points:
-          type: array
-          items:
-            $ref: "#/components/schemas/BalanceSeriesPoint"
-        current:
-          oneOf:
-            - type: object
-              required: [available, locked, total]
-              properties:
-                available:
-                  $ref: "#/components/schemas/DecimalString"
-                locked:
-                  $ref: "#/components/schemas/DecimalString"
-                total:
-                  $ref: "#/components/schemas/DecimalString"
-            - type: "null"
-        change:
-          $ref: "#/components/schemas/SignedDecimalString"
-    PortfolioPosition:
-      type: object
-      required:
-        - asset
-        - symbol
-        - qty
-        - available
-        - locked
-        - total
-        - costBasis
-        - averageCost
-        - markPrice
-        - value
-        - realizedPnl
-        - unrealizedPnl
-        - unrealizedPnlPercent
-        - allocationPercent
-        - lastBuyPrice
-        - lastBuyQty
-        - lastBuyAt
-        - lastSellPrice
-        - lastSellQty
-        - lastSellAt
-        - tradeCount
-        - partial
-      properties:
-        asset:
-          type: string
-          description: Base asset code.
-        symbol:
-          oneOf:
-            - type: string
-            - type: "null"
-          description: Market used to mark the position, when one exists.
-        qty:
-          $ref: "#/components/schemas/DecimalString"
-        available:
-          $ref: "#/components/schemas/DecimalString"
-        locked:
-          $ref: "#/components/schemas/DecimalString"
-        total:
-          $ref: "#/components/schemas/DecimalString"
-        costBasis:
-          $ref: "#/components/schemas/NullableDecimalString"
-          description: Remaining cost of the open quantity at weighted-average cost.
-        averageCost:
-          $ref: "#/components/schemas/NullableDecimalString"
-          description: Weighted-average cost per unit of the open quantity.
-        markPrice:
-          $ref: "#/components/schemas/NullableDecimalString"
-        value:
-          $ref: "#/components/schemas/DecimalString"
-          description: Current market value of the open quantity.
-        realizedPnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        unrealizedPnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        unrealizedPnlPercent:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        allocationPercent:
-          $ref: "#/components/schemas/NullableDecimalString"
-          description: Share of total equity, fixed to two decimal places.
-        lastBuyPrice:
-          $ref: "#/components/schemas/NullableDecimalString"
-        lastBuyQty:
-          $ref: "#/components/schemas/NullableDecimalString"
-        lastBuyAt:
-          oneOf:
-            - type: string
-              format: date-time
-            - type: "null"
-        lastSellPrice:
-          $ref: "#/components/schemas/NullableDecimalString"
-        lastSellQty:
-          $ref: "#/components/schemas/NullableDecimalString"
-        lastSellAt:
-          oneOf:
-            - type: string
-              format: date-time
-            - type: "null"
-        tradeCount:
-          oneOf:
-            - type: integer
-            - type: "null"
-        partial:
-          type: boolean
-          description: True when the quantity is known but its cost basis is not.
-    Portfolio:
-      type: object
-      required:
-        - quoteAsset
-        - asOf
-        - source
-        - partial
-        - cash
-        - positionsValue
-        - equity
-        - costBasis
-        - realizedPnl
-        - unrealizedPnl
-        - netContributions
-        - totalPnl
-        - totalPnlPercent
-        - baselineEquity
-        - baselineAt
-        - pnl
-        - pnlPercent
-        - positions
-      properties:
-        quoteAsset:
-          type: string
-        asOf:
-          type: string
-          format: date-time
-        source:
-          type: string
-          enum: [live, projection, engine]
-          description: Where the valuation came from. `live` is the worker snapshot.
-        partial:
-          type: boolean
-          description: True when at least one funded asset could not be priced.
-        cash:
-          $ref: "#/components/schemas/DecimalString"
-          description: Quote-asset available plus locked balance.
-        positionsValue:
-          $ref: "#/components/schemas/DecimalString"
-          description: Market value of all priced positions.
-        equity:
-          $ref: "#/components/schemas/DecimalString"
-          description: Cash plus positions value.
-        costBasis:
-          $ref: "#/components/schemas/NullableDecimalString"
-          description: Total remaining cost basis of open positions.
-        realizedPnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        unrealizedPnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        netContributions:
-          $ref: "#/components/schemas/NullableDecimalString"
-          description: Net deposits and credits used as the PnL baseline.
-        totalPnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-          description: Equity minus net contributions.
-        totalPnlPercent:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        baselineEquity:
-          $ref: "#/components/schemas/NullableDecimalString"
-          description: Deprecated alias for `netContributions`.
-        baselineAt:
-          oneOf:
-            - type: string
-              format: date-time
-            - type: "null"
-          description: Time the contribution baseline was last recorded.
-        pnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-          description: Deprecated alias for `totalPnl`.
-        pnlPercent:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-          description: Deprecated alias for `totalPnlPercent`.
-        positions:
-          type: array
-          items:
-            $ref: "#/components/schemas/PortfolioPosition"
-    PortfolioHistoryPoint:
-      type: object
-      required:
-        - at
-        - cash
-        - positionsValue
-        - equity
-        - realizedPnl
-        - unrealizedPnl
-        - netContributions
-        - totalPnl
-        - partial
-      properties:
-        at:
-          type: string
-          format: date-time
-        cash:
-          $ref: "#/components/schemas/DecimalString"
-        positionsValue:
-          $ref: "#/components/schemas/DecimalString"
-        equity:
-          $ref: "#/components/schemas/DecimalString"
-        realizedPnl:
-          $ref: "#/components/schemas/SignedDecimalString"
-        unrealizedPnl:
-          $ref: "#/components/schemas/SignedDecimalString"
-        netContributions:
-          $ref: "#/components/schemas/DecimalString"
-        totalPnl:
-          $ref: "#/components/schemas/SignedDecimalString"
-        partial:
-          type: boolean
-    PortfolioHistory:
-      type: object
-      required: [quoteAsset, range, from, to, points]
-      properties:
-        quoteAsset:
-          type: string
-        range:
-          type: string
-          enum: [24h, 7d, 30d, 90d, all]
-        from:
-          type: string
-          format: date-time
-        to:
-          type: string
-          format: date-time
-        points:
-          type: array
-          items:
-            $ref: "#/components/schemas/PortfolioHistoryPoint"
-    PortfolioPerformanceEntry:
-      type: object
-      required:
-        - asset
-        - symbol
-        - costBasis
-        - realizedPnl
-        - unrealizedPnl
-        - totalPnl
-        - totalPnlPercent
-        - tradeCount
-        - open
-      properties:
-        asset:
-          type: string
-        symbol:
-          oneOf:
-            - type: string
-            - type: "null"
-        costBasis:
-          $ref: "#/components/schemas/NullableDecimalString"
-        realizedPnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        unrealizedPnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        totalPnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        totalPnlPercent:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        tradeCount:
-          oneOf:
-            - type: integer
-            - type: "null"
-        open:
-          type: boolean
-          description: True while the position has quantity remaining.
-    PortfolioAllocationEntry:
-      type: object
-      required: [asset, symbol, value, percent]
-      properties:
-        asset:
-          type: string
-        symbol:
-          oneOf:
-            - type: string
-            - type: "null"
-        value:
-          $ref: "#/components/schemas/DecimalString"
-        percent:
-          $ref: "#/components/schemas/NullableDecimalString"
-    PortfolioAnalytics:
-      type: object
-      required:
-        - quoteAsset
-        - asOf
-        - source
-        - partial
-        - equity
-        - cash
-        - positionsValue
-        - costBasis
-        - realizedPnl
-        - unrealizedPnl
-        - netContributions
-        - totalPnl
-        - totalPnlPercent
-        - allocation
-        - cashAllocationPercent
-        - performance
-        - bestAsset
-        - worstAsset
-        - trading
-        - change24h
-      properties:
-        quoteAsset:
-          type: string
-        asOf:
-          type: string
-          format: date-time
-        source:
-          type: string
-          enum: [live, projection, engine]
-        partial:
-          type: boolean
-        equity:
-          $ref: "#/components/schemas/DecimalString"
-        cash:
-          $ref: "#/components/schemas/DecimalString"
-        positionsValue:
-          $ref: "#/components/schemas/DecimalString"
-        costBasis:
-          $ref: "#/components/schemas/NullableDecimalString"
-        realizedPnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        unrealizedPnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        netContributions:
-          $ref: "#/components/schemas/NullableDecimalString"
-        totalPnl:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        totalPnlPercent:
-          $ref: "#/components/schemas/NullableSignedDecimalString"
-        allocation:
-          type: array
-          description: Open positions sorted by value, largest first.
-          items:
-            $ref: "#/components/schemas/PortfolioAllocationEntry"
-        cashAllocationPercent:
-          $ref: "#/components/schemas/NullableDecimalString"
-        performance:
-          type: array
-          description: Traded assets sorted by total PnL, best first.
-          items:
-            $ref: "#/components/schemas/PortfolioPerformanceEntry"
-        bestAsset:
-          oneOf:
-            - $ref: "#/components/schemas/PortfolioPerformanceEntry"
-            - type: "null"
-        worstAsset:
-          oneOf:
-            - $ref: "#/components/schemas/PortfolioPerformanceEntry"
-            - type: "null"
-        trading:
-          type: object
-          required:
-            - events
-            - buys
-            - sells
-            - winningSells
-            - losingSells
-            - winRate
-            - realizedPnl
-            - firstTradeAt
-            - lastTradeAt
-          properties:
-            events:
-              type: integer
-            buys:
-              type: integer
-            sells:
-              type: integer
-            winningSells:
-              type: integer
-            losingSells:
-              type: integer
-            winRate:
-              $ref: "#/components/schemas/NullableDecimalString"
-            realizedPnl:
-              $ref: "#/components/schemas/NullableSignedDecimalString"
-            firstTradeAt:
-              oneOf:
-                - type: string
-                  format: date-time
-                - type: "null"
-            lastTradeAt:
-              oneOf:
-                - type: string
-                  format: date-time
-                - type: "null"
-        change24h:
-          oneOf:
-            - type: object
-              required: [from, change, changePercent]
-              properties:
-                from:
-                  type: string
-                  format: date-time
-                change:
-                  $ref: "#/components/schemas/SignedDecimalString"
-                changePercent:
-                  $ref: "#/components/schemas/SignedDecimalString"
-            - type: "null"
-          description: Change in total PnL over 24 hours, excluding contributions.
-    PortfolioPositionDetail:
-      type: object
-      required:
-        - asset
-        - symbol
-        - quoteAsset
-        - asOf
-        - source
-        - partial
-        - position
-        - portfolio
-        - trading
-      properties:
-        asset:
-          type: string
-        symbol:
-          oneOf:
-            - type: string
-            - type: "null"
-        quoteAsset:
-          type: string
-        asOf:
-          type: string
-          format: date-time
-        source:
-          type: string
-          enum: [live, projection, engine]
-        partial:
-          type: boolean
-        position:
-          $ref: "#/components/schemas/PortfolioPosition"
-        portfolio:
-          type: object
-          required: [cash, positionsValue, equity]
-          properties:
-            cash:
-              $ref: "#/components/schemas/DecimalString"
-            positionsValue:
-              $ref: "#/components/schemas/DecimalString"
-            equity:
-              $ref: "#/components/schemas/DecimalString"
-        trading:
-          type: object
-          required: [fills, buys, sells, realizedPnl, firstTradeAt, lastTradeAt]
-          properties:
-            fills:
-              type: integer
-            buys:
-              type: integer
-            sells:
-              type: integer
-            realizedPnl:
-              $ref: "#/components/schemas/NullableSignedDecimalString"
-            firstTradeAt:
-              oneOf:
-                - type: string
-                  format: date-time
-                - type: "null"
-            lastTradeAt:
-              oneOf:
-                - type: string
-                  format: date-time
-                - type: "null"
-    PortfolioPositionEvent:
-      type: object
-      required:
-        - id
-        - fillId
-        - symbol
-        - side
-        - price
-        - qty
-        - quoteAmount
-        - costBasisBefore
-        - costBasisAfter
-        - realizedPnl
-        - occurredAt
-      properties:
-        id:
-          type: string
-        fillId:
-          type: string
-        symbol:
-          type: string
-        side:
-          $ref: "#/components/schemas/Side"
-        price:
-          $ref: "#/components/schemas/DecimalString"
-        qty:
-          $ref: "#/components/schemas/DecimalString"
-        quoteAmount:
-          $ref: "#/components/schemas/DecimalString"
-        costBasisBefore:
-          $ref: "#/components/schemas/SignedDecimalString"
-        costBasisAfter:
-          $ref: "#/components/schemas/SignedDecimalString"
-        realizedPnl:
-          $ref: "#/components/schemas/SignedDecimalString"
-        occurredAt:
-          type: string
-          format: date-time
-    PortfolioPositionEvents:
-      type: object
-      required: [asset, quoteAsset, events, pagination]
-      properties:
-        asset:
-          type: string
-        quoteAsset:
-          type: string
-        events:
-          type: array
-          items:
-            $ref: "#/components/schemas/PortfolioPositionEvent"
-        pagination:
-          $ref: "#/components/schemas/Pagination"
-    LeaderboardHistoryPoint:
-      type: object
-      required: [at, equity, netContributions]
-      properties:
-        at:
-          type: string
-          format: date-time
-        equity:
-          $ref: "#/components/schemas/DecimalString"
-        netContributions:
-          $ref: "#/components/schemas/DecimalString"
-    LeaderboardEntry:
-      type: object
-      required:
-        - userId
-        - position
-        - rank
-        - name
-        - equity
-        - netContributions
-        - pnl
-        - pnlPercent
-        - totalPnl
-        - totalPnlPercent
-        - history
-      properties:
-        userId:
-          type: string
-          format: uuid
-        position:
-          type: integer
-          description: Row position after sorting, including ties.
-        rank:
-          type: integer
-          description: Competition rank; tied returns share a rank.
-        name:
-          type: string
-        avatarUrl:
-          oneOf:
-            - type: string
-            - type: "null"
-        equity:
-          $ref: "#/components/schemas/DecimalString"
-        netContributions:
-          $ref: "#/components/schemas/DecimalString"
-        pnl:
-          $ref: "#/components/schemas/SignedDecimalString"
-        pnlPercent:
-          $ref: "#/components/schemas/SignedDecimalString"
-        totalPnl:
-          $ref: "#/components/schemas/SignedDecimalString"
-        totalPnlPercent:
-          $ref: "#/components/schemas/SignedDecimalString"
-        history:
-          type: array
-          items:
-            $ref: "#/components/schemas/LeaderboardHistoryPoint"
-    LeaderboardResponse:
-      type: object
-      required: [asOf, quoteAsset, range, entries, pagination]
-      properties:
-        asOf:
-          type: string
-          format: date-time
-        quoteAsset:
-          type: string
-        range:
-          type: string
-          enum: [24h, 7d, 30d, all]
-        entries:
-          type: array
-          items:
-            $ref: "#/components/schemas/LeaderboardEntry"
-        pagination:
-          type: object
-          required: [limit, offset, total]
-          properties:
-            limit:
-              type: integer
-            offset:
-              type: integer
-            total:
-              type: integer
-    LeaderboardIneligible:
-      type: object
-      required: [eligible, reason]
-      properties:
-        eligible:
-          type: boolean
-          enum: [false]
-        reason:
-          type: string
-          enum: [EMAIL_NOT_VERIFIED, NO_TRADES, NOT_CALCULATED]
-    MyLeaderboardResponse:
-      oneOf:
-        - type: object
-          required: [eligible, asOf, quoteAsset, range, entry]
-          properties:
-            eligible:
-              type: boolean
-              enum: [true]
-            asOf:
-              type: string
-              format: date-time
-            quoteAsset:
-              type: string
-            range:
-              type: string
-              enum: [24h, 7d, 30d, all]
-            entry:
-              $ref: "#/components/schemas/LeaderboardEntry"
-        - $ref: "#/components/schemas/LeaderboardIneligible"
-    Pagination:
-      type: object
-      required: [page, limit, total, totalPages, hasNextPage, hasPreviousPage]
-      properties:
-        page:
-          type: integer
-        limit:
-          type: integer
-        total:
-          type: integer
-        totalPages:
-          type: integer
-        hasNextPage:
-          type: boolean
-        hasPreviousPage:
-          type: boolean
-    ApiErrorDetail:
-      type: object
-      required: [message]
-      properties:
-        field:
-          type: string
-        message:
-          type: string
-    ApiError:
+    Error:
       type: object
       required: [error, requestId]
       properties:
@@ -2092,77 +27,410 @@ components:
           type: object
           required: [code, message]
           properties:
-            code:
-              type: string
-            message:
-              type: string
+            code: { type: string }
+            message: { type: string }
             details:
               type: array
               items:
-                $ref: "#/components/schemas/ApiErrorDetail"
-        requestId:
-          type: string
-          format: uuid
-      example:
-        error:
-          code: VALIDATION_ERROR
-          message: Request validation failed
-          details:
-            - field: qty
-              message: invalid decimal format
-        requestId: f4c0baf4-b8d2-4c9a-a17b-c8656c4a7b0e
-  responses:
-    RequestError:
-      description: The request failed. See Errors and rate limits for recovery guidance.
-      content:
-        application/json:
+                type: object
+                properties:
+                  field: { type: string }
+                  message: { type: string }
+        requestId: { type: string }
+    Market:
+      type: object
+      properties:
+        id: { type: string }
+        symbol: { type: string, example: BTC_USD }
+        name: { type: string }
+        baseAsset: { type: string }
+        quoteAsset: { type: string }
+        pricePrecision: { type: integer }
+        qtyPrecision: { type: integer }
+    DepthLevel:
+      type: object
+      properties:
+        price: { type: string }
+        qty: { type: string }
+    Depth:
+      type: object
+      properties:
+        symbol: { type: string }
+        bids: { type: array, items: { $ref: "#/components/schemas/DepthLevel" } }
+        asks: { type: array, items: { $ref: "#/components/schemas/DepthLevel" } }
+        lastUpdateId: { type: integer }
+    Ticker:
+      type: object
+      properties:
+        event: { type: string, example: ticker }
+        symbol: { type: string }
+        lastPrice: { type: string }
+        openPrice: { type: string }
+        high: { type: string }
+        low: { type: string }
+        volume: { type: string }
+        quoteVolume: { type: string }
+        priceChange: { type: [string, "null"] }
+        priceChangePercent: { type: number }
+        timestamp: { type: string, format: date-time }
+    Trade:
+      type: object
+      properties:
+        id: { type: string }
+        symbol: { type: string }
+        price: { type: string }
+        qty: { type: string }
+        buyOrderId: { type: string }
+        sellOrderId: { type: string }
+        buyerId: { type: string }
+        sellerId: { type: string }
+        isBuyerMaker: { type: boolean }
+        createdAt: { type: integer, format: int64 }
+    UserTrade:
+      type: object
+      properties:
+        id: { type: string }
+        symbol: { type: string }
+        price: { type: string }
+        qty: { type: string }
+        side: { type: string, enum: [BUY, SELL] }
+        isMaker: { type: boolean }
+        orderId: { type: string }
+        createdAt: { type: string, format: date-time }
+    Candle:
+      type: object
+      properties:
+        time: { type: integer }
+        open: { type: string }
+        high: { type: string }
+        low: { type: string }
+        close: { type: string }
+        volume: { type: string }
+        symbol: { type: string }
+    Order:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        symbol: { type: string }
+        side: { type: string, enum: [BUY, SELL] }
+        type: { type: string, enum: [LIMIT, MARKET] }
+        status: { type: string, enum: [OPEN, PARTIALLY_FILLED, FILLED, CANCELLED] }
+        price: { type: string }
+        qty: { type: string }
+        filledQty: { type: string }
+        averagePrice: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateOrder:
+      type: object
+      required: [side, type, symbol, qty]
+      properties:
+        side: { type: string, enum: [BUY, SELL] }
+        type: { type: string, enum: [LIMIT, MARKET] }
+        symbol: { type: string, example: BTC_USD }
+        price: { type: string, description: Required for LIMIT orders, as a decimal string }
+        qty: { type: string, description: Decimal string scaled to qtyPrecision }
+    CancelResult:
+      type: object
+      properties:
+        id: { type: string }
+        symbol: { type: string }
+        status: { type: string }
+        side: { type: string }
+        qty: { type: string }
+        filledQty: { type: string }
+        releasedFunds: { type: string }
+    Balance:
+      type: object
+      properties:
+        available: { type: [string, "null"] }
+        locked: { type: [string, "null"] }
+paths:
+  /markets:
+    get:
+      tags: [Markets]
+      summary: List markets
+      responses:
+        "200":
+          description: Configured markets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Market" }
+  /markets/tickers:
+    get:
+      tags: [Markets]
+      summary: List tickers for all markets
+      responses:
+        "200":
+          description: Live tickers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Ticker" }
+  /markets/{symbol}/ticker:
+    get:
+      tags: [Markets]
+      summary: Get a market ticker
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema: { type: string, example: BTC_USD }
+      responses:
+        "200":
+          description: Live ticker
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticker" }
+        "404":
+          description: Market not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /markets/{symbol}/orderbook:
+    get:
+      tags: [Markets]
+      summary: Get order book depth
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema: { type: string, example: BTC_USD }
+      responses:
+        "200":
+          description: Current depth
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Depth" }
+        "404":
+          description: Market not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /markets/{symbol}/trades:
+    get:
+      tags: [Markets]
+      summary: List recent public trades
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema: { type: string, example: BTC_USD }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 50 }
+      responses:
+        "200":
+          description: Recent fills, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Trade" }
+        "404":
+          description: Market not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /markets/{symbol}/candles:
+    get:
+      tags: [Markets]
+      summary: List candles
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema: { type: string, example: BTC_USD }
+        - name: interval
+          in: query
           schema:
-            $ref: "#/components/schemas/ApiError"
-    MarketNotFound:
-      description: The market does not exist.
-      content:
-        application/json:
+            type: string
+            enum: [1m, 5m, 15m, 30m, 1H, 4H, 1D]
+            default: 15m
+      responses:
+        "200":
+          description: Candles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Candle" }
+        "404":
+          description: Market not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /orders:
+    get:
+      tags: [Orders]
+      summary: List order history
+      security: [{ guestCookie: [] }]
+      parameters:
+        - name: symbol
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
           schema:
-            $ref: "#/components/schemas/ApiError"
-    OrderNotFound:
-      description: The order does not exist or is not owned by the caller.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ApiError"
-    AssetNotFound:
-      description: The requested asset does not exist.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ApiError"
-    PositionNotFound:
-      description: The account has no recorded position or trades for this asset.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ApiError"
-    OrderNotCancellable:
-      description: The order can no longer be cancelled.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ApiError"
-    OrderRejected:
-      description: The order was rejected because of balance, liquidity, or matching constraints.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ApiError"
-    PortfolioUnavailable:
-      description: Portfolio valuation is temporarily unavailable.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ApiError"
-    LeaderboardUnavailable:
-      description: The leaderboard is still building its first projection.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ApiError"
+            type: string
+            enum: [OPEN, PARTIALLY_FILLED, FILLED, CANCELLED]
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, default: 10 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: Persisted orders, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Order" }
+    post:
+      tags: [Orders]
+      summary: Place an order
+      security: [{ guestCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateOrder" }
+      responses:
+        "201":
+          description: Order after matching
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Engine rejected the order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /orders/open:
+    get:
+      tags: [Orders]
+      summary: List open orders
+      security: [{ guestCookie: [] }]
+      responses:
+        "200":
+          description: Active and partially filled orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Order" }
+  /orders/{orderId}:
+    get:
+      tags: [Orders]
+      summary: Get an order
+      security: [{ guestCookie: [] }]
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "404":
+          description: Order not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [Orders]
+      summary: Cancel an order
+      security: [{ guestCookie: [] }]
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Cancelled order and released funds
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CancelResult" }
+        "404":
+          description: Order not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Order cannot be cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /balances:
+    get:
+      tags: [Account]
+      summary: Get simulated balances
+      security: [{ guestCookie: [] }]
+      parameters:
+        - name: asset
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Balances by asset
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: { $ref: "#/components/schemas/Balance" }
+  /trades:
+    get:
+      tags: [Account]
+      summary: List your fills
+      security: [{ guestCookie: [] }]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        "200":
+          description: Your fills, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/UserTrade" }
+  /users/me:
+    get:
+      tags: [Account]
+      summary: Get or create your guest session
+      security: [{ guestCookie: [] }]
+      responses:
+        "200":
+          description: Guest user ID
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }

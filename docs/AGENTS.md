@@ -7,26 +7,26 @@
 - Pages use MDX with YAML frontmatter. Site configuration lives in `docs.json`.
 - Run `mint dev` from this directory to preview the site at `http://localhost:3000`.
 
+## Purpose
+
+- Keep docs simple: an overview, the engine spec, and the REST API reference generated from `openapi.yaml`.
+- Do not add bot-building guides, API-key workflows, or step-by-step trading tutorials unless requested.
+
 ## Writing style
 
 - Use active voice and address the reader as “you”.
 - Keep sentences concise and headings in sentence case.
 - Use “simulated funds,” not “fake money” or “real funds.”
-- Use “API key” and “WebSocket” consistently.
 - Format commands, paths, fields, and enum values as code.
-- State required API-key scopes next to protected endpoints.
 
 ## Accuracy
 
-- Verify public REST routes against `backend/src` before changing endpoint documentation.
-- Verify WebSocket channels and payloads against the backend and worker implementations.
+- Verify public REST routes against `apps/api/src/routes` before changing `openapi.yaml`.
+- Verify engine behavior against `packages/engine/src` before changing `engine.mdx`.
 - Represent prices, quantities, balances, and other decimal API values as strings.
 - Never document internal admin endpoints, credentials, infrastructure secrets, or production topology.
-- Do not describe planned competitions or challenges as available until they are released.
 
 ## Links
 
 - Use relative links for pages inside this documentation site.
-- Use absolute `https://paperdrill.dev` links for the platform and dashboard.
-- Use `https://api.paperdrill.dev/v1` as the REST base URL.
-- Use `wss://api.paperdrill.dev` as the public WebSocket URL.
+- Use absolute `https://paperdrill.dev` links for the platform.

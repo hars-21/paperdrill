@@ -53,7 +53,7 @@ cp .env.example .env
 make setup       # starts Postgres + API, installs deps, generates client, migrates and seeds
 ```
 
-- API (REST + WebSocket): `http://localhost:8000` (`/health` for status)
+- API (REST + WebSocket): `http://localhost:8000` (REST under `/v1`, `/health` for status)
 - Web app: `bun install && bun run dev:web` → `http://localhost:3000`
 
 For local development without Docker Compose for the API, start only Postgres with `docker compose up -d db`, then run `bun install`, `bun run db:generate`, `bun run db:migrate`, `bun run db:seed`, `bun run dev:api`, and `bun run dev:web`.
@@ -95,7 +95,7 @@ engine.trade.list("BTC_USD");
 engine.event.on("fill.created", (event) => console.log(event));
 ```
 
-See `packages/engine/spec.md` for the module layout and event types.
+See the [engine docs](docs/engine.mdx) for the module layout and event types.
 
 ## Development
 

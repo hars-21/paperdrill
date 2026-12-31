@@ -1,0 +1,138 @@
+---
+title: "Engine"
+description: "Specification for the in-process @paperdrill/engine matching package."
+---
+
+`@paperdrill/engine` is a pure, synchronous, in-process order matching package. It has no database, Redis, network, environment configuration, or background workers.
+
+Each `createEngine()` call creates one isolated engine instance with independent state.
+
+```ts
+import { createEngine } from "@paperdrill/engine";
+
+const engine = createEngine({
+	markets: [BTC_USD],
+	recentTradesLimit: 100,
+});
+
+engine.balance.deposit("alice", "USD", 1_000_000n);
+
+engine.order.place({
+	id: "1",
+	userId: "alice",
+	type: "LIMIT",
+	side: "BUY",
+	symbol: "BTC_USD",
+	price: 6_500_000n, // 65000.00
+	qty: 10_000n, // 1.0000 BTC
+});
+
+engine.book.getDepth("BTC_USD");
+engine.trade.list("BTC_USD", { limit: 10 });
+```
+
+All money and quantity values are `bigint` and scaled by `10 ** precision` for the market's `pricePrecision` and `qtyPrecision`.
+
+## Architecture
+
+```text
+createEngine(options)
+ ├── event       (in-process pub/sub)
+ ├── market      (market & asset metadata)
+ ├── book        (resting orders, price levels, depth) ──▶ event
+ ├── balance     (available/locked funds) ──────────────▶ market, book, event
+ ├── trade       (recent fill history) ─────────────────▶ market
+ ├── match()     ← central private matching logic
+ └── order       (order lifecycle) ─────────────────────▶ all modules + match()
+```
+
+- Each module is a `create*` factory (`src/modules/*.ts`) with closure-private state and a narrow returned API.
+- Matching is central and owned by `src/engine.ts`. `match(order)` walks the book, produces fills, and delegates state updates to modules.
+- `order` receives `match` as a dependency and coordinates validation, locking, matching, settlement, release, and events during `place()`.
+- Events are emitted synchronously in-process.
+
+## Engine options
+
+`createEngine(options?)` accepts:
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `markets` | `MarketMetadata[]` | Initial market metadata. |
+| `recentTradesLimit` | `number` | Max recent fills retained per market. Defaults to `100`. |
+
+The returned engine exposes singular namespaces: `engine.market`, `engine.balance`, `engine.order`, `engine.trade`, `engine.book`, `engine.event`, plus `engine.reset()`.
+
+## Modules
+
+### `market`
+
+- `configure(metadata)` — replaces market metadata.
+- `get(symbol)` — returns one market (throws if unknown).
+- `list()` — returns all configured markets.
+- `has(symbol)` / `hasAsset(asset)` / `requireAsset(asset)`.
+
+### `event`
+
+- `on(type, handler)` — subscribes to a specific event type; returns an unsubscribe function.
+- `onAny(handler)` — subscribes to all events; returns an unsubscribe function.
+- `emit(event)` — emits an event to registered handlers.
+
+### `book`
+
+- `getDepth(symbol)` — returns `{ bids, asks, lastUpdateId }` with price levels as `[price, qty]` string pairs.
+
+Other book operations (`add`, `remove`, `getBestPrice`, `getLevel`, `listPrices`, `settleLevel`) are internal to the engine.
+
+### `balance`
+
+- `get(userId, asset)` — returns `{ available, locked }`.
+- `deposit(userId, asset, amount)` — credits available balance.
+- `initialize(userId, asset, amount)` — initializes a balance if not already set.
+
+Internal operations used by `order`: `lock`, `settleFills`, `release`.
+
+### `order`
+
+- `place(payload)` — validates with Zod, locks funds, matches, emits events, settles fills, and releases unused locked funds. Returns the wire order with generated `fills` and `averagePrice`.
+- `cancel(userId, id)` — cancels an active order and releases locked funds.
+- `get(id)` — retrieves one order.
+- `listOpen(userId?, symbol?)` — lists active and partially filled orders, newest first.
+
+Payload shape:
+
+```ts
+{
+	id: string;
+	userId: string;
+	type: "LIMIT" | "MARKET";
+	side: "BUY" | "SELL";
+	symbol: string;
+	price: bigint | null; // positive bigint for LIMIT, null for MARKET
+	qty: bigint; // positive bigint
+}
+```
+
+### `trade`
+
+- `list(symbol, limit?)` — returns recent fills for a market, newest first. `limit` must be a positive integer not greater than the configured retention limit.
+- `restore(fills)` (on engine) — replays persisted fills into recent trade history on boot.
+
+## Event types
+
+- `order.created`
+- `order.partially_filled`
+- `order.filled`
+- `order.cancelled`
+- `fill.created`
+- `depth.changed`
+- `balance.changed` (reasons: `initialized`, `deposited`, `order.locked`, `order.released`, `fill.settled`)
+
+## Design principles
+
+1. **Isolation:** every engine instance owns independent state.
+2. **Encapsulation:** module state is closure-private.
+3. **Single responsibility:** each module owns one domain.
+4. **Centralized matching:** matching logic lives exclusively in `src/engine.ts`.
+5. **Explicit dependencies:** modules receive only the dependencies they require.
+6. **Determinism:** matching and settlement execute synchronously and deterministically.
+7. **No infrastructure dependencies:** the package remains independent of databases, Redis, networking, and background workers.
