@@ -2,7 +2,7 @@
 	"$schema": "https://mintlify.com/docs.json",
 	"theme": "mint",
 	"name": "PaperDrill",
-	"description": "Guides and API reference for PaperDrill's competitive trading platform.",
+	"description": "API and engine documentation for PaperDrill.",
 	"seo": {
 		"indexing": "all"
 	},
@@ -59,16 +59,8 @@
 				"tab": "Documentation",
 				"groups": [
 					{
-						"group": "Get started",
-						"pages": ["index", "quickstart", "authentication"]
-					},
-					{
-						"group": "Guides",
-						"pages": ["orders", "markets", "trades", "orderbook", "websocket", "account"]
-					},
-					{
-						"group": "Examples",
-						"pages": ["build-a-bot"]
+						"group": "Overview",
+						"pages": ["index", "engine"]
 					}
 				]
 			},
@@ -80,42 +72,32 @@
 				},
 				"groups": [
 					{
-						"group": "Overview",
-						"pages": ["api-reference/overview", "api-reference/errors-and-limits"]
-					},
-					{
 						"group": "Markets",
 						"pages": [
-							"GET /markets",
-							"GET /markets/tickers",
-							"GET /markets/{symbol}/ticker",
-							"GET /markets/{symbol}/orderbook",
-							"GET /markets/{symbol}/trades",
-							"GET /markets/{symbol}/candles"
+							"api-reference/markets/list-markets",
+							"api-reference/markets/list-tickers-for-all-markets",
+							"api-reference/markets/get-a-market-ticker",
+							"api-reference/markets/get-order-book-depth",
+							"api-reference/markets/list-recent-public-trades",
+							"api-reference/markets/list-candles"
 						]
 					},
 					{
 						"group": "Orders",
 						"pages": [
-							"GET /orders",
-							"POST /orders",
-							"GET /orders/open",
-							"GET /orders/{orderId}",
-							"DELETE /orders/{orderId}"
+							"api-reference/orders/list-order-history",
+							"api-reference/orders/place-an-order",
+							"api-reference/orders/list-open-orders",
+							"api-reference/orders/get-an-order",
+							"api-reference/orders/cancel-an-order"
 						]
 					},
 					{
 						"group": "Account",
 						"pages": [
-							"GET /trades",
-							"GET /balances",
-							"GET /balances/history",
-							"GET /balances/history/series",
-							"GET /portfolio",
-							"GET /portfolio/history",
-							"GET /portfolio/analytics",
-							"GET /portfolio/positions/{asset}",
-							"GET /portfolio/positions/{asset}/events"
+							"api-reference/account/get-simulated-balances",
+							"api-reference/account/list-your-fills",
+							"api-reference/account/get-or-create-your-guest-session"
 						]
 					}
 				]
@@ -125,8 +107,8 @@
 	"navbar": {
 		"links": [
 			{
-				"label": "Support",
-				"href": "mailto:support@paperdrill.dev"
+				"label": "GitHub",
+				"href": "https://github.com/hars-21/paperdrill"
 			}
 		],
 		"primary": {

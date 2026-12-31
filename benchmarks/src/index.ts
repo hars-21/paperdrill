@@ -1,255 +1,215 @@
 import { arch, cpus, platform } from "node:os";
-import { performance } from "node:perf_hooks";
-import { ServiceClient, assertHealthy } from "./client";
+import { createEngine } from "@paperdrill/engine";
+import { Guest, type OrderInput } from "./client";
 import { config } from "./config";
-import { percentile, printLoad, requireSuccessful, runLoad } from "./metrics";
+import { formatLatency, runLoad } from "./metrics";
+import { WS_URL, startServer } from "./server";
 
-const FUNDING_AMOUNT = "1000000000000000";
-const btcService = new ServiceClient("btc.service@paperdrill.dev");
-const solService = new ServiceClient("sol.service@paperdrill.dev");
-const ethService = new ServiceClient("eth.service@paperdrill.dev");
+// Never reaches the starter liquidity, so it stays open. Locks 0.01 USD.
+const restingOrder: OrderInput = {
+	type: "LIMIT",
+	side: "BUY",
+	symbol: "BTC_USD",
+	price: "1.00",
+	qty: "0.01",
+};
 
-async function seedOrders(options: {
-	client: ServiceClient;
-	total: number;
-	input: (index: number) => Parameters<ServiceClient["createOrder"]>[0];
-}) {
-	const result = await runLoad({
-		total: options.total,
-		concurrency: config.httpConcurrency,
-		operation: async (index) => (await options.client.createOrder(options.input(index))).ok,
+function report(title: string, ...lines: string[]) {
+	console.log(`\n${title}`);
+	for (const line of lines) console.log(`  ${line}`);
+}
+
+/**
+ * Orders are answered from memory and saved to Postgres through a queue. Place one more order and
+ * wait for it to be saved, which shows how far behind the queue was. This also stops leftover
+ * writes from slowing down the next benchmark.
+ */
+async function drainPersistence() {
+	const guest = await Guest.create();
+	const startedAt = performance.now();
+	const order = await guest.placeOrder(restingOrder, "OPEN");
+	while (!(await guest.isPersisted(order.id))) {
+		if (performance.now() - startedAt > 300_000) throw new Error("Persistence did not catch up");
+		await Bun.sleep(20);
+	}
+	return `Postgres caught up ${((performance.now() - startedAt) / 1000).toFixed(2)} s after the last order`;
+}
+
+function benchmarkEngine() {
+	const engine = createEngine({
+		markets: [
+			{
+				symbol: "BTC_USD",
+				baseAsset: "BTC",
+				quoteAsset: "USD",
+				pricePrecision: 2,
+				qtyPrecision: 4,
+			},
+		],
+		recentTradesLimit: 5000,
 	});
-	requireSuccessful("Liquidity setup", result);
+	engine.balance.deposit("seller", "BTC", 10n ** 18n);
+	engine.balance.deposit("buyer", "USD", 10n ** 18n);
+
+	const pairs = Math.ceil(config.engineOrders / 2);
+	const order = { type: "LIMIT", symbol: "BTC_USD", price: "6500000", qty: "100" } as const;
+
+	const startedAt = performance.now();
+	for (let i = 0; i < pairs; i++) {
+		engine.order.place({ ...order, id: `sell-${i}`, userId: "seller", side: "SELL" });
+		const taker = engine.order.place({ ...order, id: `buy-${i}`, userId: "buyer", side: "BUY" });
+		if (taker.status !== "FILLED") throw new Error(`Engine order was ${taker.status}`);
+	}
+	const elapsedMs = performance.now() - startedAt;
+
+	report(
+		"Engine only (no HTTP or database)",
+		`${pairs * 2} orders, ${pairs} fills | ${(((pairs * 2) / elapsedMs) * 1000).toFixed(0)} orders/sec`,
+	);
 }
 
 async function benchmarkUnmatchedOrders() {
-	await btcService.deposit("USD", FUNDING_AMOUNT);
+	const guest = await Guest.create();
+	// Spread over 100 price levels, from 1.00 to 1.99.
+	const place = (index: number) =>
+		guest.placeOrder({ ...restingOrder, price: (1 + (index % 100) / 100).toFixed(2) }, "OPEN");
 
-	const result = await runLoad({
-		total: config.unmatchedOrders,
-		concurrency: config.httpConcurrency,
-		operation: async (index) => {
-			const cents = 100 + (index % 100);
-			const response = await btcService.createOrder({
-				type: "LIMIT",
-				side: "BUY",
-				symbol: "BTC_USD",
-				price: `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`,
-				qty: "0.0100",
-			});
-			return response.ok && response.data.status === "OPEN";
-		},
-	});
+	await runLoad(500, config.httpConcurrency, place);
+	await drainPersistence();
 
-	printLoad("Unmatched limit-order load", result);
-	requireSuccessful("Unmatched order benchmark", result);
+	const result = await runLoad(config.unmatchedOrders, config.httpConcurrency, place);
+	report(
+		"Unmatched limit orders",
+		`${config.unmatchedOrders} orders | ${result.perSecond.toFixed(0)} orders/sec | ${formatLatency(result.latencies)}`,
+		await drainPersistence(),
+	);
 }
 
 async function benchmarkMatchedOrders() {
-	await Promise.all([
-		solService.deposit("SOL", FUNDING_AMOUNT),
-		btcService.deposit("USD", FUNDING_AMOUNT),
-	]);
+	const guests = await Promise.all(Array.from({ length: 10 }, () => Guest.create()));
 
-	await seedOrders({
-		client: solService,
-		total: config.matchedOrders,
-		input: () => ({
-			type: "LIMIT",
-			side: "SELL",
-			symbol: "SOL_USD",
-			price: "100.00",
-			qty: "0.01",
-		}),
-	});
-
-	const result = await runLoad({
-		total: config.matchedOrders,
-		concurrency: config.httpConcurrency,
-		operation: async () => {
-			const response = await btcService.createOrder({
-				type: "LIMIT",
-				side: "BUY",
-				symbol: "SOL_USD",
-				price: "100.00",
-				qty: "0.01",
-			});
-			return response.ok && response.data.status === "FILLED" && response.data.filledQty === "0.01";
-		},
-	});
-
-	printLoad("Matched limit-order load (one fill per taker)", result, "matched orders");
-	requireSuccessful("Matched order benchmark", result);
+	// Each order takes a small part of the best starter ask, so it has exactly one fill.
+	const result = await runLoad(config.matchedOrders, config.httpConcurrency, (index) =>
+		guests[index % guests.length]!.placeOrder(
+			{ type: "LIMIT", side: "BUY", symbol: "BTC_USD", price: "65325.00", qty: "0.0001" },
+			"FILLED",
+		),
+	);
+	report(
+		"Matched limit orders (one fill each)",
+		`${config.matchedOrders} orders | ${result.perSecond.toFixed(0)} orders/sec | ${formatLatency(result.latencies)}`,
+		await drainPersistence(),
+	);
 }
 
 async function benchmarkSweep() {
-	await Promise.all([
-		ethService.deposit("ETH", FUNDING_AMOUNT),
-		btcService.deposit("USD", FUNDING_AMOUNT),
-	]);
+	const [maker, taker] = await Promise.all([Guest.create(), Guest.create()]);
+	const qty = (config.sweepOrders / 1000).toFixed(3);
 
-	await seedOrders({
-		client: ethService,
-		total: config.sweepOrders,
-		input: () => ({
-			type: "LIMIT",
-			side: "SELL",
-			symbol: "ETH_USD",
-			price: "200.00",
-			qty: "0.001",
-		}),
-	});
+	// Guests start with USD only, so the taker first buys the ETH it is going to sell.
+	await taker.placeOrder({ type: "MARKET", side: "BUY", symbol: "ETH_USD", qty }, "FILLED");
+	await runLoad(config.sweepOrders, config.httpConcurrency, () =>
+		maker.placeOrder(
+			{ type: "LIMIT", side: "BUY", symbol: "ETH_USD", price: "3500.00", qty: "0.001" },
+			"OPEN",
+		),
+	);
+	await drainPersistence();
 
-	const quantity = (config.sweepOrders / 1000).toFixed(3);
 	const startedAt = performance.now();
-	const response = await btcService.createOrder({
-		type: "LIMIT",
-		side: "BUY",
-		symbol: "ETH_USD",
-		price: "200.00",
-		qty: quantity,
-	});
+	await taker.placeOrder(
+		{ type: "LIMIT", side: "SELL", symbol: "ETH_USD", price: "3500.00", qty },
+		"FILLED",
+	);
 	const elapsedMs = performance.now() - startedAt;
 
-	if (!response.ok || response.data.status !== "FILLED" || response.data.filledQty !== quantity) {
-		throw new Error(`Sweep failed: ${JSON.stringify(response.data)}`);
-	}
-
-	console.log(`\nSingle-order sweep`);
-	console.log(`  ${config.sweepOrders} maker orders matched in ${elapsedMs.toFixed(1)} ms`);
+	report(
+		"Single-order sweep",
+		`1 order filled ${config.sweepOrders} resting orders in ${elapsedMs.toFixed(1)} ms`,
+		await drainPersistence(),
+	);
 }
 
-async function waitFor(
-	condition: () => boolean,
-	timeoutMs: number,
-	description: string,
-): Promise<void> {
-	const deadline = Date.now() + timeoutMs;
-	while (Date.now() < deadline) {
-		if (condition()) return;
-		await Bun.sleep(10);
-	}
-	throw new Error(`Timed out waiting for ${description}`);
+function withTimeout<T>(promise: Promise<T>, description: string) {
+	return Promise.race([
+		promise,
+		Bun.sleep(10_000).then(() => {
+			throw new Error(`Timed out waiting for ${description}`);
+		}),
+	]);
 }
 
 async function benchmarkWebSockets() {
-	const sockets: WebSocket[] = [];
-	const probeRecipients = new Set<number>();
-	const deliveryLatencies = new Map<number, number>();
-	let targetPrice = "";
-	let measuring = false;
-	let deliveryStartedAt = 0;
+	const guest = await Guest.create();
+	const latencies: number[] = [];
+	let price = "";
+	let sentAt = 0;
+	let received = 0;
+	let onAllReceived = () => {};
+
+	function connect() {
+		return new Promise<WebSocket>((resolve, reject) => {
+			const socket = new WebSocket(WS_URL);
+			socket.onerror = () => reject(new Error("WebSocket failed to connect"));
+			socket.onopen = () => {
+				// The API does not confirm subscriptions, but it does reject private channels.
+				// That reply arrives after the depth subscription is active.
+				socket.send(
+					JSON.stringify({ method: "SUBSCRIBE", params: ["depth:BTC_USD", "account:none"] }),
+				);
+			};
+			socket.onmessage = (event) => {
+				const message = JSON.parse(String(event.data));
+				if (message.error === "SUBSCRIPTION_FORBIDDEN") return resolve(socket);
+				if (message.bids?.[0]?.price !== price) return;
+				latencies.push(performance.now() - sentAt);
+				if (++received === config.wsConnections) onAllReceived();
+			};
+		});
+	}
 
 	const connectStartedAt = performance.now();
-	await Promise.all(
-		Array.from(
-			{ length: config.websocketConnections },
-			(_, index) =>
-				new Promise<void>((resolve, reject) => {
-					const socket = new WebSocket(config.wsUrl);
-					sockets.push(socket);
-
-					const timeout = setTimeout(
-						() => reject(new Error(`WebSocket ${index} connection timed out`)),
-						config.websocketTimeoutMs,
-					);
-
-					socket.addEventListener("open", () => {
-						clearTimeout(timeout);
-						socket.send(JSON.stringify({ method: "SUBSCRIBE", params: ["depth:BTC_USD"] }));
-						resolve();
-					});
-					socket.addEventListener("error", () => {
-						clearTimeout(timeout);
-						reject(new Error(`WebSocket ${index} failed to connect`));
-					});
-					socket.addEventListener("message", (event) => {
-						try {
-							const message = JSON.parse(String(event.data)) as {
-								bids?: Array<{ price: string }>;
-							};
-							if (!message.bids?.some((level) => level.price === targetPrice)) return;
-
-							if (measuring) {
-								if (!deliveryLatencies.has(index)) {
-									deliveryLatencies.set(index, performance.now() - deliveryStartedAt);
-								}
-							} else {
-								probeRecipients.add(index);
-							}
-						} catch {
-							// Ignore unrelated or malformed messages during the benchmark.
-						}
-					});
-				}),
-		),
+	const sockets = await withTimeout(
+		Promise.all(Array.from({ length: config.wsConnections }, connect)),
+		"WebSocket connections",
 	);
 	const connectMs = performance.now() - connectStartedAt;
 
-	for (let attempt = 0; attempt < 10 && probeRecipients.size < sockets.length; attempt++) {
-		targetPrice = `${10 + attempt}.00`;
-		await btcService.createOrder({
-			type: "LIMIT",
-			side: "BUY",
-			symbol: "BTC_USD",
-			price: targetPrice,
-			qty: "1.0000",
-		});
-		try {
-			await waitFor(() => probeRecipients.size === sockets.length, 500, "WebSocket subscriptions");
-		} catch {
-			// A later probe gives subscriptions that were still being registered another chance.
-		}
+	for (let i = 0; i < config.wsUpdates; i++) {
+		const allReceived = new Promise<void>((resolve) => (onAllReceived = resolve));
+		received = 0;
+		price = (10 + i / 100).toFixed(2);
+		sentAt = performance.now();
+		await guest.placeOrder({ ...restingOrder, price }, "OPEN");
+		await withTimeout(allReceived, "depth updates");
 	}
-
-	if (probeRecipients.size !== sockets.length) {
-		for (const socket of sockets) socket.close();
-		throw new Error(`Only ${probeRecipients.size}/${sockets.length} WebSockets subscribed`);
-	}
-
-	targetPrice = "25.00";
-	measuring = true;
-	deliveryStartedAt = performance.now();
-	const trigger = await btcService.createOrder({
-		type: "LIMIT",
-		side: "BUY",
-		symbol: "BTC_USD",
-		price: targetPrice,
-		qty: "1.0000",
-	});
-	if (!trigger.ok)
-		throw new Error(`WebSocket trigger order failed: ${JSON.stringify(trigger.data)}`);
-
-	await waitFor(
-		() => deliveryLatencies.size === sockets.length,
-		config.websocketTimeoutMs,
-		"WebSocket depth delivery",
-	);
-
-	console.log(`\nWebSocket fan-out`);
-	console.log(
-		`  ${sockets.length} connections opened in ${connectMs.toFixed(1)} ms | ${deliveryLatencies.size}/${sockets.length} received update | p95 ${percentile([...deliveryLatencies.values()], 0.95).toFixed(1)} ms`,
-	);
 
 	for (const socket of sockets) socket.close();
+
+	report(
+		"WebSocket fan-out",
+		`${config.wsConnections} connections opened and subscribed in ${connectMs.toFixed(1)} ms`,
+		`${config.wsUpdates} updates to every connection | ${formatLatency(latencies)}`,
+	);
 }
 
-async function main() {
-	await assertHealthy();
+console.log("PaperDrill benchmark");
+console.log(
+	`  Bun ${Bun.version} | ${platform()} ${arch()} | ${cpus().length} cores | ${cpus()[0]?.model ?? "unknown CPU"}`,
+);
+console.log(`  HTTP concurrency ${config.httpConcurrency}`);
 
-	const cpu = cpus()[0]?.model ?? "unknown CPU";
-	console.log("PaperDrill v1 benchmark");
-	console.log(`  Bun ${Bun.version} | ${platform()} ${arch()} | ${cpus().length} cores | ${cpu}`);
-	console.log(
-		`  HTTP concurrency ${config.httpConcurrency} | ${config.unmatchedOrders} unmatched | ${config.matchedOrders} matched | ${config.websocketConnections} WebSockets`,
-	);
+benchmarkEngine();
 
+const stopServer = await startServer();
+try {
 	await benchmarkUnmatchedOrders();
 	await benchmarkMatchedOrders();
 	await benchmarkSweep();
 	await benchmarkWebSockets();
-
-	console.log("\nAll benchmark correctness checks passed.");
+} finally {
+	await stopServer();
 }
 
-await main();
+console.log("\nAll benchmarks completed.");
+process.exit(0);

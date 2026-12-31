@@ -2,6 +2,8 @@
 
 This directory contains the Mintlify documentation site for PaperDrill.
 
+The docs are intentionally small: an overview, the engine spec, and the REST API reference generated from `openapi.yaml`.
+
 ## Local development
 
 Install the Mintlify CLI, then start the documentation server from this directory:
@@ -20,9 +22,6 @@ Run these checks before publishing documentation changes:
 ```bash
 mint validate
 mint broken-links
-mint a11y
 ```
 
-`openapi.yaml` is the public contract for developer-facing REST endpoints. Keep request fields, response schemas, authentication requirements, scopes, and examples aligned with `backend/src`.
-
-Mintlify deploys from the `/docs` monorepo path. Production should use `docs.paperdrill.dev`.
+`openapi.yaml` is the public contract for the REST endpoints. Keep request fields, response schemas, error codes, and examples aligned with `apps/api/src`.

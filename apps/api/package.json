@@ -1,0 +1,43 @@
+{
+	"name": "@paperdrill/api",
+	"module": "src/index.ts",
+	"version": "2.0.0",
+	"type": "module",
+	"private": true,
+	"scripts": {
+		"dev": "bun --watch run src/index.ts",
+		"build": "bun build --production --target=bun src/index.ts --outdir dist",
+		"start": "bun run dist/index.js",
+		"db:generate": "bun prisma generate",
+		"db:migrate": "bun prisma migrate dev",
+		"db:deploy": "bun prisma migrate deploy",
+		"db:seed": "bun prisma db seed",
+		"test": "bun test ./tests/*.test.ts",
+		"test:watch": "bun test --watch ./tests/*.test.ts",
+		"test:integration": "bun test ./tests/integration"
+	},
+	"devDependencies": {
+		"@types/bun": "latest",
+		"@types/cors": "^2.8.19",
+		"@types/express": "^5.0.6",
+		"@types/pg": "^8.20.0",
+		"@types/ws": "^8.18.1",
+		"prisma": "^7.8.0"
+	},
+	"peerDependencies": {
+		"typescript": "^5"
+	},
+	"dependencies": {
+		"@paperdrill/engine": "2.0.0",
+		"@prisma/adapter-pg": "^7.8.0",
+		"@prisma/client": "^7.8.0",
+		"@sentry/bun": "^10.74.0",
+		"cors": "^2.8.6",
+		"dotenv": "^17.4.2",
+		"express": "^5.2.1",
+		"express-rate-limit": "^8.6.1",
+		"pg": "^8.20.0",
+		"ws": "^8.21.0",
+		"zod": "^4.4.3"
+	}
+}

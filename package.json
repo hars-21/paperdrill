@@ -1,0 +1,21 @@
+{
+	"name": "paperdrill",
+	"private": true,
+	"workspaces": [
+		"apps/*",
+		"packages/*",
+		"benchmarks"
+	],
+	"scripts": {
+		"dev:api": "bun run --filter '@paperdrill/api' dev",
+		"dev:web": "bun run --filter '@paperdrill/web' dev",
+		"db:generate": "bun run --filter '@paperdrill/api' db:generate",
+		"db:migrate": "bun run --filter '@paperdrill/api' db:migrate",
+		"db:seed": "bun run --filter '@paperdrill/api' db:seed",
+		"build": "bun run --filter '*' build",
+		"test": "bun run --filter '*' test",
+		"test:integration": "bun run --filter '@paperdrill/api' test:integration",
+		"bench": "bun benchmarks/src/index.ts",
+		"install:check": "bun install --frozen-lockfile"
+	}
+}

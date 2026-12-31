@@ -1,125 +1,49 @@
-SERVICE ?=
-TAG ?=
 
-DEV_COMPOSE := ./scripts/compose.sh dev
-PROD_COMPOSE := ./scripts/compose.sh prod
+.PHONY: up down restart logs logs-api shell db-shell generate migrate seed install setup test-integration bench
 
-.PHONY: up build down restart status logs shell \
-	market-maker-up market-maker-stop market-maker-restart \
-	market-maker-build market-maker-logs market-maker-status \
-	db-prepare db-seed migrate-dev migrate-reset \
-	test-unit test-integration bench \
-	images-build images-push prod-config deploy prod-status prod-logs \
-	prod-market-maker-up prod-market-maker-stop prod-market-maker-restart \
-	prod-market-maker-logs prod-market-maker-status \
-	prod-db-migrate clean
-
-# Development
+# Docker
 up:
-	$(DEV_COMPOSE) up -d --wait postgres redis
-	./scripts/database.sh dev prepare
-	$(DEV_COMPOSE) up -d --wait backend engine worker market-maker
-
-build:
-	$(DEV_COMPOSE) build backend engine worker market-maker
+	docker compose up -d
 
 down:
-	$(DEV_COMPOSE) down --remove-orphans
+	docker compose down
 
 restart:
-	$(DEV_COMPOSE) restart backend engine worker market-maker
-
-status:
-	$(DEV_COMPOSE) ps
+	docker compose restart
 
 logs:
-	$(DEV_COMPOSE) logs -f $(SERVICE)
+	docker compose logs -f
 
+logs-api:
+	docker compose logs -f api
+
+# Shell access
 shell:
-	@if [ -z "$(SERVICE)" ]; then echo "Set SERVICE, for example: make shell SERVICE=backend" >&2; exit 1; fi
-	$(DEV_COMPOSE) exec $(SERVICE) sh
+	docker compose exec api sh
 
-market-maker-up:
-	./scripts/market-maker.sh dev start
+db-shell:
+	docker compose exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
-market-maker-stop:
-	./scripts/market-maker.sh dev stop
+# Bun / Prisma
+install:
+	docker compose exec api bun install
 
-market-maker-restart:
-	./scripts/market-maker.sh dev restart
+generate:
+	docker compose exec api bun db:generate
 
-market-maker-build:
-	./scripts/market-maker.sh dev build
+migrate:
+	docker compose exec api bun db:migrate
 
-market-maker-logs:
-	./scripts/market-maker.sh dev logs
+seed:
+	docker compose exec api bun db:seed
 
-market-maker-status:
-	./scripts/market-maker.sh dev status
-
-# Database
-db-prepare:
-	./scripts/database.sh dev prepare
-
-db-seed:
-	./scripts/database.sh dev seed
-
-migrate-dev:
-	$(DEV_COMPOSE) exec backend bun prisma migrate dev
-
-migrate-reset:
-	$(DEV_COMPOSE) exec backend bun prisma migrate reset
-
-# Test
-test-unit:
-	cd backend && set -a && . ../.env.test && set +a && bun test
-	cd engine && set -a && . ../.env.test && set +a && bun test
-	cd worker && set -a && . ../.env.test && set +a && bun test
-	cd market-maker && set -a && . ../.env.test && set +a && bun test
-
+# Tests
 test-integration:
-	sh tests/run-integration.sh
+	docker compose exec api bun run test:integration
 
+# Benchmarks
 bench:
-	sh benchmarks/run.sh
+	docker compose exec api bun run bench
 
-# Release images
-images-build:
-	./scripts/images.sh build "$(TAG)"
-
-images-push:
-	./scripts/images.sh push "$(TAG)"
-
-# Production
-prod-config:
-	$(PROD_COMPOSE) config --quiet
-
-deploy:
-	./scripts/deploy.sh
-
-prod-status:
-	$(PROD_COMPOSE) ps
-
-prod-logs:
-	$(PROD_COMPOSE) logs -f $(SERVICE)
-
-prod-db-migrate:
-	./scripts/migrate-neon-to-self-hosted.sh
-
-prod-market-maker-up:
-	./scripts/market-maker.sh prod start
-
-prod-market-maker-stop:
-	./scripts/market-maker.sh prod stop
-
-prod-market-maker-restart:
-	./scripts/market-maker.sh prod restart
-
-prod-market-maker-logs:
-	./scripts/market-maker.sh prod logs
-
-prod-market-maker-status:
-	./scripts/market-maker.sh prod status
-
-clean:
-	$(DEV_COMPOSE) down --volumes --remove-orphans
+# Setup
+setup: up install generate migrate seed

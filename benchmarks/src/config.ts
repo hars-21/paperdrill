@@ -1,29 +1,18 @@
-function positiveInteger(name: string, fallback: number): number {
+function positiveInteger(name: string, fallback: number, max = Infinity): number {
 	const value = Number(process.env[name] ?? fallback);
-	if (!Number.isInteger(value) || value <= 0) {
-		throw new Error(`${name} must be a positive integer`);
+	if (!Number.isInteger(value) || value <= 0 || value > max) {
+		throw new Error(`${name} must be a positive integer${max < Infinity ? ` up to ${max}` : ""}`);
 	}
 	return value;
 }
 
-function required(name: string): string {
-	const value = process.env[name]?.trim();
-	if (!value) throw new Error(`${name} is required`);
-	return value;
-}
-
-if (process.env.NODE_ENV !== "test") {
-	throw new Error("Benchmarks only run against the isolated test environment");
-}
-
 export const config = {
-	apiUrl: required("API_URL").replace(/\/$/, ""),
-	wsUrl: required("WS_URL").replace(/\/$/, ""),
-	serviceToken: required("SERVICE_TOKEN"),
+	engineOrders: positiveInteger("ENGINE_ORDERS", 100_000),
 	httpConcurrency: positiveInteger("HTTP_CONCURRENCY", 50),
 	unmatchedOrders: positiveInteger("UNMATCHED_ORDERS", 10_000),
-	matchedOrders: positiveInteger("MATCHED_ORDERS", 5_000),
-	sweepOrders: positiveInteger("SWEEP_ORDERS", 1_000),
-	websocketConnections: positiveInteger("WS_CONNECTIONS", 500),
-	websocketTimeoutMs: positiveInteger("WS_TIMEOUT_MS", 5_000),
+	// The upper limits come from the starter liquidity: 1 BTC and 1 ETH at the best ask.
+	matchedOrders: positiveInteger("MATCHED_ORDERS", 5_000, 10_000),
+	sweepOrders: positiveInteger("SWEEP_ORDERS", 1_000, 1_000),
+	wsConnections: positiveInteger("WS_CONNECTIONS", 500),
+	wsUpdates: positiveInteger("WS_UPDATES", 20),
 };

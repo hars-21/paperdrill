@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrderType {
+  LIMIT
+  MARKET
+}
+
+enum Side {
+  BUY
+  SELL
+}
+
+enum Status {
+  OPEN
+  FILLED
+  PARTIALLY_FILLED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders   Order[]
+  buyFills Fill[]   @relation("FillBuyer")
+  sellFills Fill[]  @relation("FillSeller")
+  balances Balance[]
+}
+
+model Market {
+  id             String  @id @default(uuid())
+  name           String
+  symbol         String  @unique
+  baseAsset      String
+  quoteAsset     String
+  pricePrecision Int
+  qtyPrecision   Int
+
+  orders Order[]
+  fills  Fill[]
+}
+
+model Order {
+  id           String   @id
+  userId       String
+  symbol       String
+  price        BigInt?
+  qty          BigInt
+  type         OrderType
+  side         Side
+  filledQty    BigInt
+  status       Status
+  lockedAmount BigInt?
+  spentAmount  BigInt
+  averagePrice BigInt?
+  createdAt    DateTime
+
+  user   User   @relation(fields: [userId], references: [id])
+  market Market @relation(fields: [symbol], references: [symbol])
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+}
+
+model Fill {
+  id           String   @id
+  symbol       String
+  price        BigInt
+  qty          BigInt
+  isBuyerMaker Boolean
+  buyOrderId   String
+  sellOrderId  String
+  buyerId      String
+  sellerId     String
+  createdAt    DateTime
+
+  buyer  User   @relation("FillBuyer", fields: [buyerId], references: [id])
+  seller User   @relation("FillSeller", fields: [sellerId], references: [id])
+  market Market @relation(fields: [symbol], references: [symbol])
+
+  @@index([buyerId])
+  @@index([sellerId])
+}
+
+model Balance {
+  userId    String
+  asset     String
+  available BigInt
+  locked    BigInt
+  updatedAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, asset])
+  @@index([asset])
+}

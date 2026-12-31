@@ -1,53 +1,23 @@
 ---
-title: "Introduction"
-description: "Trade competitive credit markets or connect a bot through the PaperDrill REST and WebSocket APIs."
+title: "Overview"
+description: "Documentation for PaperDrill's API and matching engine."
 ---
 
-PaperDrill is a competitive trading platform backed by a live matching engine and order book. You can trade credit markets in the web interface, automate orders through the REST API, and consume live market data over WebSocket.
+PaperDrill is a trading simulator powered by an in-process, price-time priority matching engine. This documentation covers the current REST API contract and the `@paperdrill/engine` package.
 
 <Warning>
-	PaperDrill credits are simulated funds with no monetary value. No real deposits, withdrawals, assets,
-	or financial returns are involved.
+	PaperDrill uses simulated funds with no monetary value. No real deposits, withdrawals, assets, or financial returns are involved.
 </Warning>
 
-<CardGroup cols={2}>
-	<Card title="Place your first order" icon="rocket" href="/quickstart">
-		Create an API key, inspect a market, submit a limit order, and cancel it safely.
-	</Card>
-	<Card title="Build a simple bot" icon="bot" href="/build-a-bot">
-		Run a one-shot TypeScript bot that reads the book, places an order, and cleans it up.
-	</Card>
-	<Card title="Authentication" icon="key-round" href="/authentication">
-		Choose API-key scopes and store credentials securely.
-	</Card>
-	<Card title="API reference" icon="braces" href="/api-reference/overview">
-		Review API conventions, then explore requests in the interactive reference.
-	</Card>
-</CardGroup>
+## What's documented
 
-## Choose a path
+- **[API reference](/api-reference/markets/list-markets)** — generated from `openapi.yaml` and reflects the current REST endpoints served by `apps/api`.
+- **[Engine](/engine)** — the `@paperdrill/engine` module layout, API, and event model.
 
-- To make your first authenticated request, follow the [Quickstart](/quickstart).
-- To build an integration, read [Authentication](/authentication), [API overview](/api-reference/overview), and the generated API reference.
-- To consume live data, start with [WebSocket streams](/websocket) and [Order book](/orderbook).
-- To trade manually, open the [PaperDrill platform](https://paperdrill.dev/markets).
+## API basics
 
-## Endpoints
-
-| Interface        | URL                                      |
-| ---------------- | ---------------------------------------- |
-| REST API         | `https://api.paperdrill.dev/v1`          |
-| WebSocket        | `wss://api.paperdrill.dev`               |
-| Trading platform | [paperdrill.dev](https://paperdrill.dev) |
-
-Public market-data endpoints do not require authentication. Order and account reads require an API key with the appropriate scope. Creating or cancelling an order also requires a verified PaperDrill account.
-
-## Core conventions
-
-- Use symbols in underscore form, such as `SOL_USD`.
-- Send prices and quantities as decimal strings, not JSON numbers.
-- Read each market's precision before constructing an order.
-- Treat every order response as authoritative because an order can fill immediately.
-- Reconnect and resubscribe after a WebSocket interruption.
-
-See [API overview](/api-reference/overview) for precision, timestamp, pagination, and retry conventions.
+- Base URL (local): `http://localhost:8000/v1`
+- WebSocket: `ws://localhost:8000`
+- Prices and quantities are decimal strings, not JSON numbers.
+- Market and order-book data is public. Order and account endpoints use the signed guest cookie set by `GET /users/me`.
+- Timestamps are Unix milliseconds unless a field is an ISO string.
