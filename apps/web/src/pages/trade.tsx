@@ -25,7 +25,7 @@ const PANEL_CLASS_NAME = "overflow-hidden rounded-xl border border-border/60 bg-
 
 export function TradePage() {
 	const { symbol = "BTC_USD" } = useParams();
-	const { loading: authLoading, authenticated, verified } = useAuth();
+	const { loading: authLoading, authenticated } = useAuth();
 	const { markets, loading: marketsLoading, error: marketsError, refresh } = useMarkets();
 	const {
 		tickers,
@@ -265,7 +265,7 @@ export function TradePage() {
 					className={cn(
 						PANEL_CLASS_NAME,
 						"order-5 lg:col-span-2 lg:col-start-1 lg:row-start-4 xl:row-start-3",
-						authenticated && verified ? "lg:min-h-144" : "lg:min-h-75",
+						authenticated ? "lg:min-h-144" : "lg:min-h-75",
 					)}
 				>
 					<DataPanel loading={authLoading} symbol={symbol} />

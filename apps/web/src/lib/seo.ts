@@ -1,11 +1,10 @@
 export const SITE = {
 	name: "PaperDrill",
-	tagline: "Competitive Trading Platform",
+	tagline: "Trading Simulator",
 	url: "https://paperdrill.dev",
 	description:
-		"PaperDrill is a competitive trading platform where traders trade credit markets, connect bots through the API, and climb the global leaderboard.",
-	shortDescription:
-		"Trade credit markets through a live matching engine, connect bots, and earn your rank.",
+		"PaperDrill is a trading simulator with real order books, live market data, and a price-time priority matching engine. Start instantly with a guest account.",
+	shortDescription: "Trade simulated markets with a real matching engine. No sign-up, no real funds.",
 	locale: "en_US",
 	contact: "support@paperdrill.dev",
 	securityContact: "security@paperdrill.dev",
@@ -35,7 +34,7 @@ export const ROUTE_SEO: Record<string, PageSeo> = {
 	},
 	"/terms": {
 		title: `Terms of Service | ${SITE.name}`,
-		description: "Rules and terms for using the PaperDrill competitive trading platform.",
+		description: "Rules and terms for using the PaperDrill trading simulator.",
 		path: "/terms",
 	},
 	"/privacy": {
@@ -46,67 +45,19 @@ export const ROUTE_SEO: Record<string, PageSeo> = {
 	"/markets": {
 		title: `Markets | ${SITE.name}`,
 		description:
-			"Explore live BTC/USD, ETH/USD, and SOL/USD credit markets with real-time charts and order books.",
+			"Explore simulated BTC/USD, ETH/USD, and SOL/USD markets with real-time charts and order books.",
 		path: "/markets",
-	},
-	"/leaderboard": {
-		title: `Leaderboard | ${SITE.name}`,
-		description:
-			"See the PaperDrill global trading leaderboard, ranked by portfolio return across live credit markets.",
-		path: "/leaderboard",
-	},
-	"/login": {
-		title: `Sign In | ${SITE.name}`,
-		description: "Sign in to your PaperDrill account to trade and manage your credit balance.",
-		path: "/login",
-		noIndex: true,
-	},
-	"/signup": {
-		title: `Sign Up | ${SITE.name}`,
-		description:
-			"Join PaperDrill, trade live credit markets, and build your place on the leaderboard.",
-		path: "/signup",
-	},
-	"/verify-email": {
-		title: `Verify Email | ${SITE.name}`,
-		description: "Verify your email address to finish setting up your PaperDrill account.",
-		path: "/verify-email",
-		noIndex: true,
 	},
 	"/home": {
 		title: `Home | ${SITE.name}`,
-		description: "Review your PaperDrill portfolio and recent trading activity.",
+		description: "Your simulated trading dashboard and recent activity.",
 		path: "/home",
-		noIndex: true,
-	},
-	"/portfolio": {
-		title: `Portfolio | ${SITE.name}`,
-		description: "Review your credit balance, asset positions, and portfolio performance.",
-		path: "/portfolio",
-		noIndex: true,
-	},
-	"/balance-history": {
-		title: `Balance History | ${SITE.name}`,
-		description: "Trace every credit, reservation, release, and settlement on your account.",
-		path: "/balance-history",
 		noIndex: true,
 	},
 	"/activity": {
 		title: `Orders & Trades | ${SITE.name}`,
 		description: "Review your open orders, order history, and completed trades.",
 		path: "/activity",
-		noIndex: true,
-	},
-	"/settings/profile": {
-		title: `Profile | ${SITE.name}`,
-		description: "Manage your PaperDrill account details and session.",
-		path: "/settings/profile",
-		noIndex: true,
-	},
-	"/settings/api-keys": {
-		title: `API Keys | ${SITE.name}`,
-		description: "Manage scoped API credentials for your trading bots and clients.",
-		path: "/settings/api-keys",
 		noIndex: true,
 	},
 };
@@ -119,7 +70,7 @@ export function resolvePageSeo(pathname: string): PageSeo {
 		const symbol = tradeMatch[1]?.replaceAll("_", "/") ?? "BTC/USD";
 		return {
 			title: `Trade ${symbol} | ${SITE.name}`,
-			description: `Trade ${symbol} with credits through PaperDrill's live matching engine, order book depth, and WebSocket market data.`,
+			description: `Trade ${symbol} with simulated funds through PaperDrill's live matching engine, order book depth, and WebSocket market data.`,
 			path: pathname,
 		};
 	}
@@ -193,18 +144,18 @@ export function jsonLdSoftwareApplication(): object {
 		"@id": `${SITE.url}/#application`,
 		name: SITE.name,
 		applicationCategory: "FinanceApplication",
-		applicationSubCategory: "Competitive trading",
+		applicationSubCategory: "Trading simulator",
 		operatingSystem: "Web",
 		url: SITE.url,
 		description: SITE.description,
 		isAccessibleForFree: true,
 		browserRequirements: "Requires a modern web browser with JavaScript enabled.",
 		featureList: [
-			"Competitive credit markets",
-			"Global trading leaderboard",
-			"Live order books and matching engine",
+			"Simulated BTC/USD, ETH/USD, and SOL/USD markets",
+			"Price-time priority matching engine",
+			"Live order books, trades, and candles",
+			"Guest trading with no sign-up",
 			"REST API and WebSocket market data",
-			"API keys for trading bots",
 		],
 		provider: { "@id": `${SITE.url}/#organization` },
 		offers: {

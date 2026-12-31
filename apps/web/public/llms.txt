@@ -1,25 +1,24 @@
 # PaperDrill
 
-> PaperDrill is a competitive trading platform where traders trade credit markets, connect bots through the API, and climb the global leaderboard.
+> PaperDrill is a trading simulator with real order books, live market data, and a price-time priority matching engine. Start instantly with a guest account.
 
-PaperDrill runs BTC/USD, ETH/USD, and SOL/USD credit markets with price-time priority matching, persistent credit balances, and real-time market data. It is free, browser-based, and gives manual and API traders one measurable public record. Credits have no monetary value, and no real funds or assets are deposited or traded.
+PaperDrill runs simulated BTC/USD, ETH/USD, and SOL/USD markets with price-time priority matching, persistent balances, and real-time market data. It is free and browser-based, with no sign-up and no real funds or assets involved.
 
 ## Platform
 
 - [Home](https://paperdrill.dev/): Landing page with product overview and live demo UI
-- [Markets](https://paperdrill.dev/markets): Browse live spot markets and 24h stats
-- [Leaderboard](https://paperdrill.dev/leaderboard): Global standings ranked by portfolio return
+- [Markets](https://paperdrill.dev/markets): Browse simulated markets and 24h stats
 - [Trading Console](https://paperdrill.dev/trade/BTC_USD): Full trading UI with order book, chart, and order entry
-- [Sign Up](https://paperdrill.dev/signup): Create a free account with a starting credit balance
+- [Activity](https://paperdrill.dev/activity): Open orders, order history, and completed trades
 
 ## Developers
 
-- [Documentation](https://docs.paperdrill.dev): How PaperDrill works — markets, trading, API overview
-- [API](https://api.paperdrill.dev): REST API and WebSocket endpoints (see docs for usage)
+- [Source code](https://github.com/hars-21/paperdrill): Open-source Bun/TypeScript monorepo, engine package, and setup guide
+- [API](https://paperdrill.dev): REST endpoints and WebSocket feeds served on the same origin
 
 ## Legal
 
-- [Terms of Service](https://paperdrill.dev/terms): Rules for using PaperDrill and its credit markets
+- [Terms of Service](https://paperdrill.dev/terms): Rules for using PaperDrill
 - [Privacy Policy](https://paperdrill.dev/privacy): Data handling and privacy practices
 
 ## Optional

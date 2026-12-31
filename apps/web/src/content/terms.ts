@@ -13,7 +13,7 @@ export const terms: LegalContent = {
 			blocks: [
 				{
 					type: "paragraph",
-					text: "These Terms of Service govern your use of PaperDrill. By creating an account or using the platform, you agree to these terms and our Privacy Policy. You must be at least 13 years old and legally able to accept these terms; if your local law requires a higher minimum age, that higher age applies.",
+					text: "These Terms of Service govern your use of PaperDrill. By using the platform, you agree to these terms and our Privacy Policy. You must be at least 13 years old and legally able to accept these terms; if your local law requires a higher minimum age, that higher age applies.",
 				},
 			],
 		},
@@ -22,29 +22,25 @@ export const terms: LegalContent = {
 			blocks: [
 				{
 					type: "paragraph",
-					text: "PaperDrill is a simulated trading platform, not a real exchange. All balances, credits, prices, orders, trades, profit and loss, and leaderboard results are simulated. No real funds or assets are deposited, held, transferred or withdrawn, and nothing on PaperDrill can be redeemed for money or other value.",
+					text: "PaperDrill is a simulated trading platform, not a real exchange. All balances, prices, orders, trades, and results are simulated. No real funds or assets are deposited, held, transferred or withdrawn, and nothing on PaperDrill can be redeemed for money or other value.",
 				},
 			],
 		},
 		{
-			title: "Accounts & API Keys",
+			title: "Guest Sessions",
 			blocks: [
 				{
 					type: "paragraph",
-					text: "You must provide accurate account information and are responsible for activity under your account. Keep your password and API keys confidential. API keys act with their assigned scopes, so revoke a key immediately if it may be compromised. You may not transfer, sell or share an account in a way that bypasses platform controls.",
+					text: "PaperDrill creates a guest session in an HTTP-only cookie so you can trade without registering. You are responsible for activity under your session. Do not transfer, sell or share a session in a way that bypasses platform controls, or attempt to access another user's session data.",
 				},
 			],
 		},
 		{
-			title: "Credits, Performance & Leaderboard",
+			title: "Simulated Balances",
 			blocks: [
 				{
 					type: "paragraph",
-					text: "PaperDrill may provide simulated starting balances or recurring credits. They have no monetary value, and eligibility, amount or availability may change. Portfolio figures and leaderboard rankings are estimates based on simulated market data and may be delayed, incomplete or recalculated.",
-				},
-				{
-					type: "paragraph",
-					text: "Verified users who complete a trade may be included automatically on the public leaderboard. Your account name and simulated performance may be visible publicly as described in the Privacy Policy.",
+					text: "PaperDrill provides simulated starting balances with no monetary value. Eligibility, amount and availability may change. Balance and trade figures are estimates based on simulated market data and may be delayed, incomplete or reset.",
 				},
 			],
 		},
@@ -53,7 +49,7 @@ export const terms: LegalContent = {
 			blocks: [
 				{
 					type: "paragraph",
-					text: "You may use the documented REST API and WebSocket feeds for your own applications and trading bots. You must follow the documentation, API key scopes and published rate limits. We may throttle or block traffic that threatens reliability, security or fair access. Contact [support@paperdrill.dev](mailto:support@paperdrill.dev) before relying on higher limits.",
+					text: "You may use the REST API and WebSocket feeds for your own applications. You must follow published rate limits. We may throttle or block traffic that threatens reliability, security or fair access. Contact [support@paperdrill.dev](mailto:support@paperdrill.dev) before relying on higher limits.",
 				},
 			],
 		},
@@ -63,8 +59,8 @@ export const terms: LegalContent = {
 				{
 					type: "list",
 					items: [
-						"Do not disrupt, overload, probe or attempt to bypass the platform's security, authentication or rate limits.",
-						"Do not access another user's account or data, scrape personal information or expose credentials.",
+						"Do not disrupt, overload, probe or attempt to bypass the platform's security or rate limits.",
+						"Do not access another user's session or data, scrape personal information or expose session cookies.",
 						"Do not use PaperDrill for unlawful, fraudulent or abusive activity, or misrepresent simulated results as real trading performance.",
 						"Do not copy, resell or commercially exploit the service except with our written permission.",
 					],
@@ -85,7 +81,7 @@ export const terms: LegalContent = {
 			blocks: [
 				{
 					type: "paragraph",
-					text: "We may change, suspend or discontinue features, markets, credits, limits or access to PaperDrill. The service may be unavailable or lose simulated state because of maintenance, failures or other events. We do not promise continuous availability, preservation of simulated data or any service level.",
+					text: "We may change, suspend or discontinue features, markets, limits or access to PaperDrill. The service may be unavailable or lose simulated state because of maintenance, failures or other events. We do not promise continuous availability, preservation of simulated data or any service level.",
 				},
 			],
 		},
@@ -103,7 +99,7 @@ export const terms: LegalContent = {
 			blocks: [
 				{
 					type: "paragraph",
-					text: "We may restrict or terminate access if you violate these terms, create security or operational risk, or use the platform unlawfully. You may stop using PaperDrill at any time and may request account deletion by contacting support.",
+					text: "We may restrict or terminate access if you violate these terms, create security or operational risk, or use the platform unlawfully. You may stop using PaperDrill at any time and clear your guest session in your browser.",
 				},
 			],
 		},

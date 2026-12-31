@@ -3,15 +3,12 @@ import { api } from "@/lib/api";
 
 type UserData = {
 	id: string;
-	name?: string | null;
-	email?: string | null;
 };
 
 type AuthContextValue = {
 	user: UserData | null;
 	loading: boolean;
 	authenticated: boolean;
-	verified: boolean;
 };
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
@@ -19,7 +16,6 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 	const [user, setUser] = useState<UserData | null>(null);
 	const [loading, setLoading] = useState(true);
-	const [verified, setVerified] = useState(false);
 
 	useEffect(() => {
 		let active = true;
@@ -27,10 +23,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 		api
 			.getMe()
 			.then((data) => {
-				if (active) {
-					setUser(data);
-					setVerified(!!data.id);
-				}
+				if (active) setUser(data);
 			})
 			.catch(() => {
 				if (active) setUser(null);
@@ -50,7 +43,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 				user,
 				loading,
 				authenticated: Boolean(user),
-				verified,
 			}}
 		>
 			{children}

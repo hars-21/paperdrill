@@ -1,7 +1,7 @@
 {
 	"name": "PaperDrill",
 	"short_name": "PaperDrill",
-	"description": "Trade competitive credit markets, connect bots, and climb the global leaderboard.",
+	"description": "A trading simulator with real order books, live market data, and a price-time priority matching engine.",
 	"start_url": "/",
 	"display": "standalone",
 	"background_color": "#0a0a0a",

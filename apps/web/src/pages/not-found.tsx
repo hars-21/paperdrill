@@ -1,11 +1,8 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Page, PageContent } from "@/components/ui/page";
-import { useAuth } from "@/context/AuthContext";
 
 export function NotFoundPage() {
-	const { authenticated } = useAuth();
-
 	return (
 		<Page className="justify-center">
 			<PageContent className="max-w-6xl py-12 sm:py-16">
@@ -20,7 +17,7 @@ export function NotFoundPage() {
 						</p>
 						<div className="mt-8 flex flex-col gap-2 sm:flex-row">
 							<Button asChild size="lg" className="h-11 sm:min-w-32">
-								<Link to={authenticated ? "/home" : "/"}>Go home</Link>
+								<Link to="/home">Go home</Link>
 							</Button>
 							<Button asChild size="lg" variant="outline" className="h-11 sm:min-w-36">
 								<Link to="/markets">Browse markets</Link>

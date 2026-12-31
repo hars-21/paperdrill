@@ -23,9 +23,8 @@ export const privacy: LegalContent = {
 				{
 					type: "list",
 					items: [
-						"Account information, including your name, email address, password hash, email-verification status and account timestamps.",
-						"Simulated trading information, including balances, portfolio baseline, daily credits, orders, fills, trades and leaderboard statistics.",
-						"API key information, including the key label, scopes, secret hash, creation time, last-used time and revocation status. The full secret is shown only when a key is created.",
+						"Guest session information, including a signed session identifier and creation timestamp. PaperDrill does not require a name, email address or password.",
+						"Simulated trading information, including balances, orders, fills and trades.",
 						"Technical and usage information, such as IP address, browser and device details, page visits, clicks, product events, request metadata, logs and error diagnostics.",
 						"Messages and other information you provide when contacting support.",
 					],
@@ -37,7 +36,7 @@ export const privacy: LegalContent = {
 			blocks: [
 				{
 					type: "paragraph",
-					text: "PaperDrill uses an essential HTTP-only cookie to keep you signed in. Interface preferences, such as theme and sidebar state, may be stored in local storage or a cookie.",
+					text: "PaperDrill uses an essential HTTP-only cookie to identify your guest session. Interface preferences, such as theme and sidebar state, may be stored in local storage or a cookie.",
 				},
 				{
 					type: "paragraph",
@@ -51,9 +50,8 @@ export const privacy: LegalContent = {
 				{
 					type: "list",
 					items: [
-						"Provide accounts, authentication, API access and the simulated trading service.",
-						"Persist simulated balances, orders, trades, credits and portfolio performance.",
-						"Operate the public leaderboard for eligible verified users who have traded.",
+						"Provide guest sessions and the simulated trading service.",
+						"Persist simulated balances, orders, fills and trades.",
 						"Protect PaperDrill, enforce rate limits and investigate abuse or security incidents.",
 						"Measure usage, diagnose errors, improve features and communicate service-related information.",
 						"Comply with applicable law and respond to lawful requests.",
@@ -75,11 +73,7 @@ export const privacy: LegalContent = {
 			blocks: [
 				{
 					type: "paragraph",
-					text: "We do not sell personal information. We share it only with providers that help operate PaperDrill, such as infrastructure and database hosts, email delivery providers, PostHog for product analytics and Sentry for error monitoring; when required by law; or to protect the rights and safety of PaperDrill and its users.",
-				},
-				{
-					type: "paragraph",
-					text: "The public leaderboard displays an eligible user's chosen account name and simulated performance, including rank, equity and profit or loss. It does not display email addresses. Service providers may process information in countries outside your own under their applicable safeguards.",
+					text: "We do not sell personal information. We share it only with providers that help operate PaperDrill, such as infrastructure and database hosts, PostHog for product analytics and Sentry for error monitoring; when required by law; or to protect the rights and safety of PaperDrill and its users. Service providers may process information in countries outside your own under their applicable safeguards.",
 				},
 			],
 		},
@@ -88,11 +82,11 @@ export const privacy: LegalContent = {
 			blocks: [
 				{
 					type: "paragraph",
-					text: "We retain account and simulated trading information while your account is active and afterward only as reasonably needed to operate the service, prevent abuse, resolve disputes, maintain security or meet legal obligations. Retention periods depend on the type of record and why it is held. Deletion from backups and logs may take additional time.",
+					text: "We retain guest session and simulated trading information while your session is active and afterward only as reasonably needed to operate the service, prevent abuse, resolve disputes, maintain security or meet legal obligations. Retention periods depend on the type of record and why it is held. Deletion from backups and logs may take additional time.",
 				},
 				{
 					type: "paragraph",
-					text: "We use reasonable technical and organizational safeguards, including hashed passwords and API key secrets. No online service can guarantee absolute security, so keep your password and API keys confidential and revoke any key you believe has been exposed.",
+					text: "We use reasonable technical and organizational safeguards, including a signed HTTP-only session cookie. No online service can guarantee absolute security, so keep your browser and devices secure.",
 				},
 			],
 		},
@@ -110,7 +104,7 @@ export const privacy: LegalContent = {
 			blocks: [
 				{
 					type: "paragraph",
-					text: "PaperDrill automatically matches simulated orders, calculates portfolios and ranks eligible users on the leaderboard. These calculations affect only the simulated platform and do not produce legal or similarly significant real-world effects.",
+					text: "PaperDrill automatically matches simulated orders and updates balances and market data. These calculations affect only the simulated platform and do not produce legal or similarly significant real-world effects.",
 				},
 			],
 		},

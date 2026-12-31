@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { useMarket } from "@/context/MarketContext";
@@ -42,10 +41,10 @@ export function TradeForm({ symbol, loading, lastPrice, bestBid, bestAsk }: Trad
 	const [percent, setPercent] = useState(0);
 	const [formError, setFormError] = useState<string | null>(null);
 	const initializedPriceSymbol = useRef<string | null>(null);
-	const { authenticated, verified, loading: authLoading } = useAuth();
+	const { authenticated, loading: authLoading } = useAuth();
 	const createOrder = useCreateOrder();
 	const submitting = createOrder.isPending;
-	const canTrade = authenticated && verified;
+	const canTrade = authenticated;
 	const { balances: balance, loading: balanceLoading } = useBalance({ enabled: authenticated });
 	const market = useMarket(symbol);
 
@@ -187,7 +186,7 @@ export function TradeForm({ symbol, loading, lastPrice, bestBid, bestAsk }: Trad
 		authLoading ||
 		(authenticated && balanceLoading && Object.keys(balance).length === 0)
 	) {
-		return <TradeFormSkeleton showSecondaryAction={!authenticated} />;
+		return <TradeFormSkeleton />;
 	}
 
 	const estimatedValue =
@@ -345,30 +344,15 @@ export function TradeForm({ symbol, loading, lastPrice, bestBid, bestAsk }: Trad
 					</p>
 				)}
 
-				{canTrade ? (
-					<Button
-						type="submit"
-						variant="inverted"
-						size="lg"
-						className="w-full mt-2"
-						disabled={submitting || exceedsMaximum}
-					>
-						{submitting ? "Placing…" : side === "BUY" ? `Buy ${base}` : `Sell ${base}`}
-					</Button>
-				) : authenticated ? (
-					<Button asChild variant="inverted" size="lg" className="mt-2">
-						<Link to="/verify-email" state={{ returnTo: `/trade/${symbol}` }}>Verify email to trade</Link>
-					</Button>
-				) : (
-					<div className="flex flex-col gap-3 mt-2">
-						<Button asChild variant="inverted" size="lg">
-							<Link to="/signup" state={{ returnTo: `/trade/${symbol}` }}>Sign up to trade</Link>
-						</Button>
-						<Button asChild variant="secondary" size="lg">
-							<Link to="/login" state={{ returnTo: `/trade/${symbol}` }}>Sign in to trade</Link>
-						</Button>
-					</div>
-				)}
+				<Button
+					type="submit"
+					variant="inverted"
+					size="lg"
+					className="w-full mt-2"
+					disabled={submitting || exceedsMaximum}
+				>
+					{submitting ? "Placing…" : side === "BUY" ? `Buy ${base}` : `Sell ${base}`}
+				</Button>
 			</form>
 		</div>
 	);

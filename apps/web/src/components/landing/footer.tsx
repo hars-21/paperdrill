@@ -10,7 +10,7 @@ export function Footer() {
 					<div className="sm:col-span-2">
 						<BrandLogo href="/" />
 						<p className="mt-3 max-w-xs text-sm leading-6 text-medium-emphasis">
-							Competitive credit trading with live markets, API access, and global rankings.
+							A trading simulator with real order books and a price-time priority matching engine.
 						</p>
 					</div>
 
@@ -36,22 +36,22 @@ export function Footer() {
 								</Link>
 							</li>
 							<li>
-								<Link to="/leaderboard" className="transition-colors hover:text-high-emphasis">
-									Leaderboard
+								<Link to="/activity" className="transition-colors hover:text-high-emphasis">
+									Activity
 								</Link>
 							</li>
 						</ul>
 					</div>
 
 					<div>
-						<h4 className="text-xs font-semibold text-low-emphasis mb-3">Developers</h4>
+						<h4 className="text-xs font-semibold text-low-emphasis mb-3">Open source</h4>
 						<ul className="space-y-2 text-sm text-medium-emphasis">
 							<li>
 								<a
-									href="https://docs.paperdrill.dev"
+									href="https://github.com/hars-21/paperdrill"
 									className="transition-colors hover:text-high-emphasis"
 								>
-									Documentation
+									GitHub
 								</a>
 							</li>
 						</ul>
@@ -79,7 +79,7 @@ export function Footer() {
 						&copy; {new Date().getFullYear()} PaperDrill. All rights reserved.
 					</p>
 					<p className="text-xs text-low-emphasis">
-						Credits have no monetary value. No real funds or assets are involved.
+						Simulated funds only. No real funds or assets are involved.
 					</p>
 				</div>
 			</div>

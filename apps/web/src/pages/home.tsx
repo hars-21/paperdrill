@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { InlineNotice } from "@/components/ui/feedback-state";
 import { Page, PageContent } from "@/components/ui/page";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAuth } from "@/context/AuthContext";
 import { useMarkets } from "@/context/MarketContext";
 import { useOpenOrders, useTradeHistory } from "@/hooks/use-account";
 import { useTickers } from "@/hooks/use-tickers";
@@ -23,24 +22,9 @@ const MANAGEMENT_LINKS = [
 		description: "Compare live prices and choose where to trade.",
 	},
 	{
-		to: "/portfolio",
-		title: "Portfolio",
-		description: "Review allocation, available credits and reserved funds.",
-	},
-	{
 		to: "/activity",
 		title: "Orders & trades",
 		description: "Manage open orders and inspect execution history.",
-	},
-	{
-		to: "/leaderboard",
-		title: "Leaderboard",
-		description: "See how your all-time return compares globally.",
-	},
-	{
-		to: "/settings/api-keys",
-		title: "API keys",
-		description: "Connect bots and server-side trading clients.",
 	},
 ] as const;
 
@@ -364,7 +348,6 @@ function buildActivity(openOrders: OrderRecord[], trades: UserTrade[]) {
 }
 
 export function HomePage() {
-	const { user, verified } = useAuth();
 	const { markets, loading: marketsLoading, error: marketsError } = useMarkets();
 	const { tickers, loading: tickersLoading, error: tickersError } = useTickers();
 	const { openOrders, loading: openOrdersLoading, error: openOrdersError } = useOpenOrders();
@@ -392,26 +375,13 @@ export function HomePage() {
 							Welcome back, {firstName}
 						</h1>
 						<p className="mt-1 max-w-2xl text-sm text-medium-emphasis">
-							Markets, account performance and trading activity in one place.
+							Markets, balances, and trading activity in one place.
 						</p>
 					</div>
 					<Button asChild size="sm">
 						<Link to={`/trade/${focusSymbol}`}>Trade</Link>
 					</Button>
 				</header>
-
-				{!verified ? (
-					<InlineNotice className="rounded-xl border border-border/60 bg-l2/60">
-						Verify your email to place orders and create API keys.{" "}
-						<Link
-							to="/verify-email"
-							state={{ returnTo: "/home" }}
-							className="font-medium text-high-emphasis underline underline-offset-4"
-						>
-							Verify email
-						</Link>
-					</InlineNotice>
-				) : null}
 
 				{accountError ? (
 					<InlineNotice tone="error" className="rounded-xl border border-red-text/20 bg-red-bg/20">

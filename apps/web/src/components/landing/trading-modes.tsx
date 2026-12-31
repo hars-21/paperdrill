@@ -7,10 +7,11 @@ export default function TradingModesSection() {
 			<div className="mx-auto max-w-7xl">
 				<div className="max-w-xl">
 					<h2 className="text-3xl font-semibold tracking-[-0.035em] text-high-emphasis sm:text-4xl">
-						One market, two ways in.
+						Simple interface, real engine.
 					</h2>
 					<p className="mt-4 text-base leading-7 text-medium-emphasis">
-						Place every order from the trading screen, or bring a strategy through the API.
+						Every order runs through the same matching engine - from your first click in the browser
+						to automated requests over REST and WebSocket.
 					</p>
 				</div>
 
@@ -26,7 +27,7 @@ export default function TradingModesSection() {
 						<figcaption className="mt-5 max-w-lg">
 							<h3 className="text-lg font-medium text-high-emphasis">Trade in the browser</h3>
 							<p className="mt-2 text-sm leading-6 text-medium-emphasis">
-								Market data, orders, and portfolio context stay together.
+								Charts, order book, balances, and order entry stay together in one screen.
 							</p>
 						</figcaption>
 					</figure>
@@ -34,15 +35,15 @@ export default function TradingModesSection() {
 					<figure className="md:col-span-4 md:pt-20">
 						<LandingVisual
 							src={landing.apiTrading}
-							alt="Developer workflow connecting an automated trading bot to PaperDrill"
+							alt="PaperDrill REST and WebSocket market data interface"
 							width={1292}
 							height={1668}
 							className="aspect-5/6"
 						/>
 						<figcaption className="mt-5">
-							<h3 className="text-lg font-medium text-high-emphasis">Connect a bot</h3>
+							<h3 className="text-lg font-medium text-high-emphasis">Use the API</h3>
 							<p className="mt-2 text-sm leading-6 text-medium-emphasis">
-								Scoped API keys use the same markets and matching engine.
+								REST endpoints and WebSocket feeds expose the same markets and order book.
 							</p>
 						</figcaption>
 					</figure>

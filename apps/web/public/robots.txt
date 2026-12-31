@@ -1,22 +1,15 @@
 User-agent: *
 Allow: /
 
-# Public product pages
+# Public pages
 Allow: /terms
 Allow: /privacy
 Allow: /markets
-Allow: /leaderboard
 Allow: /trade/
-Allow: /signup
 
-# Account and authentication pages
+# Guest workspace pages
 Disallow: /home
-Disallow: /portfolio
 Disallow: /activity
-Disallow: /settings/
-Disallow: /profile
-Disallow: /login
-Disallow: /verify-email
 
 Sitemap: https://paperdrill.dev/sitemap.xml
 
@@ -32,12 +25,7 @@ User-agent: PerplexityBot
 User-agent: Applebot-Extended
 Allow: /
 Disallow: /home
-Disallow: /portfolio
 Disallow: /activity
-Disallow: /settings/
-Disallow: /profile
-Disallow: /login
-Disallow: /verify-email
 
 # Discovery files
 # llms.txt: https://paperdrill.dev/llms.txt

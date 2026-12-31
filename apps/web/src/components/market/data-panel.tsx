@@ -502,7 +502,7 @@ function FilterGroup({ label, children }: { label: string; children: React.React
 }
 
 export function DataPanel({ loading = false, symbol, showBalances = true }: DataPanelProps) {
-	const { authenticated, verified } = useAuth();
+	const { authenticated } = useAuth();
 	const { markets } = useMarkets();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const [pendingCancelOrder, setPendingCancelOrder] = useState<OrderRecord | null>(null);
@@ -685,7 +685,7 @@ export function DataPanel({ loading = false, symbol, showBalances = true }: Data
 	};
 
 	const handleCancel = async () => {
-		if (!verified || !pendingCancelOrder) return;
+		if (!authenticated || !pendingCancelOrder) return;
 		try {
 			await cancelOrder.mutateAsync(pendingCancelOrder.id);
 			toast.success("Order cancelled");
@@ -803,26 +803,14 @@ export function DataPanel({ loading = false, symbol, showBalances = true }: Data
 						</div>
 						<div className="pt-0.5">
 							<p className="text-sm font-semibold text-high-emphasis">
-								Sign in to see your workspace
+								Guest session unavailable
 							</p>
 							<p className="mt-1 max-w-sm text-xs leading-5 text-medium-emphasis">
-								{showBalances
-									? "Your balances, open orders and complete trading history stay attached to your account."
-									: "Your open orders and complete trading history stay attached to your account."}
+								Reload the page to reconnect and load your balances, open orders and trades.
 							</p>
 							<div className="mt-4 flex flex-wrap items-center gap-2">
-								<Button asChild size="sm">
-									<Link to="/login" state={{ returnTo: symbol ? `/trade/${symbol}` : "/activity" }}>
-										Sign in
-									</Link>
-								</Button>
-								<Button asChild size="sm" variant="outline">
-									<Link
-										to="/signup"
-										state={{ returnTo: symbol ? `/trade/${symbol}` : "/activity" }}
-									>
-										Create account
-									</Link>
+								<Button size="sm" onClick={() => window.location.reload()}>
+									Reload
 								</Button>
 							</div>
 						</div>
@@ -950,7 +938,7 @@ export function DataPanel({ loading = false, symbol, showBalances = true }: Data
 						marketFor={marketFor}
 						open={tab === "open"}
 						cancelling={cancelling}
-						canCancel={verified}
+						canCancel={authenticated}
 						onCancel={setPendingCancelOrder}
 						sortField={sortField}
 						sortDirection={sortDirection}
@@ -1384,7 +1372,7 @@ function BalanceLedger({
 		return (
 			<EmptyState
 				title="No funded balances"
-				description="Credits and assets held in your account will appear here."
+				description="Simulated balances and assets will appear here."
 			/>
 		);
 	}
@@ -1401,7 +1389,7 @@ function BalanceLedger({
 				</div>
 				{portfolioValue ? (
 					<div className="text-left sm:text-right">
-						<p className="text-xs text-medium-emphasis">Portfolio value</p>
+						<p className="text-xs text-medium-emphasis">Account value</p>
 						<p className="mt-1 font-semibold text-high-emphasis tabular-nums">
 							{formatPrice(portfolioValue)} {quoteAsset}
 						</p>
@@ -1531,7 +1519,7 @@ function AssetDetailsSheet({
 								{formatQty(detail.total, detail.precision)} {detail.asset}
 							</span>
 							{detail.allocation != null ? (
-								<span>· {detail.allocation.toFixed(2)}% of portfolio</span>
+								<span>· {detail.allocation.toFixed(2)}% of account value</span>
 							) : null}
 						</div>
 						{totalPnl != null ? (
@@ -1680,11 +1668,8 @@ function AssetDetailsSheet({
 						</Link>
 					</Button>
 					<Button asChild variant="outline" className="h-10 flex-1">
-						<Link
-							to={isCash ? "/portfolio" : `/portfolio/${detail.asset}`}
-							onClick={() => onOpenChange(false)}
-						>
-							{isCash ? "View portfolio" : "Full details"}
+						<Link to="/activity" onClick={() => onOpenChange(false)}>
+							View activity
 						</Link>
 					</Button>
 				</SheetFooter>

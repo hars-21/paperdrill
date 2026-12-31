@@ -8,7 +8,6 @@ import banner from "./brand/banner.png";
 import arena from "./landing/arena.png";
 import trading from "./landing/trading.png";
 import apiTrading from "./landing/api-trading.png";
-import leaderboard from "./landing/leaderboard.png";
 import exchange from "./landing/exchange.png";
 
 import btcLogo from "./crypto/btc.svg";
@@ -37,7 +36,6 @@ export const landing = {
 	arena,
 	trading,
 	apiTrading,
-	leaderboard,
 	exchange,
 };
 
