@@ -10,6 +10,7 @@
 		"start": "bun run dist/index.js",
 		"db:generate": "bun prisma generate",
 		"db:migrate": "bun prisma migrate dev",
+		"db:deploy": "bun prisma migrate deploy",
 		"db:seed": "bun prisma db seed",
 		"test": "bun test ./tests/*.test.ts",
 		"test:watch": "bun test --watch ./tests/*.test.ts",

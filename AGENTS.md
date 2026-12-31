@@ -2,46 +2,49 @@
 
 ## Project Structure & Module Organization
 
-PaperDrill is a Bun/TypeScript monorepo without a root `package.json`. Each package owns its dependencies and `bun.lock`:
+PaperDrill is a Bun/TypeScript monorepo with a root `package.json` defining workspaces for `apps/*`, `packages/*`, and `benchmarks`.
 
-- `backend/`: Express REST/WebSocket API and Prisma schema/migrations.
-- `engine/`: in-memory order matching and snapshot persistence.
-- `worker/`: Redis stream persistence, candles, and tickers.
-- `market-maker/`: single internal liquidity service that keeps all books live.
-- `frontend/`: React 19/Tailwind 4 SPA; static assets live in `frontend/public/`.
-- `docs/`: Mintlify documentation source and site configuration.
-- `tests/integration/`: black-box cross-service tests.
-- `benchmarks/`: HTTP, matching, and WebSocket performance scenarios.
+- `packages/engine/`: pure, synchronous `@paperdrill/engine` matching module (order book, balances, orders, trades, in-process events). No database, Redis, network, or env config. `spec.md` documents the module layout and API.
+- `apps/api/`: Express REST/WebSocket API that hosts the engine in-process, guest sessions, Prisma/Postgres persistence, tickers, and candles. Prisma schema, migrations, and seed live in `prisma/`; generated client is written to `generated/`.
+- `apps/web/`: React 19 / Tailwind 4 SPA; static assets live in `public/` and the Bun build script is `build.ts`.
+- `benchmarks/`: engine, HTTP, and WebSocket load suite using a disposable `paperdrill_bench` database.
+- `docs/`: Mintlify documentation source and site configuration (legacy content from the previous platform; verify against `apps/api/src` before relying on it).
+- `compose.yml` / `Makefile`: local development stack (`api` + `db` Postgres).
 
-Keep unit tests in `backend/tests/` or `engine/tests/`. Public documentation belongs in `docs/`.
+Keep engine unit tests in `packages/engine/tests/` and API unit/integration tests in `apps/api/tests/` (integration tests in `apps/api/tests/integration/`).
 
 ## Build, Test, and Development Commands
 
-Run `bun install` inside an individual package after changing its dependencies. Common root commands are:
+Run `bun install` from the root after changing dependencies. Common commands:
 
-- `make up`: start dependencies, migrate/seed the database, and launch backend, engine, and worker.
-- `make build`: build the main development containers.
-- `make logs SERVICE=backend`: follow service logs.
-- `make test-unit`: run backend and engine Bun tests with `.env.test`.
-- `make test-integration`: exercise the disposable test stack.
-- `make bench`: run the benchmark suite.
-- `make down`: stop the development stack.
+- `bun run dev:api` / `bun run dev:web`: run the API or web dev server locally.
+- `bun run build`: build all workspaces.
+- `bun run test`: run engine and API unit tests (no database required).
+- `bun run test:integration`: run API + Postgres integration tests (requires Postgres).
+- `bun run bench`: run benchmarks (requires Postgres).
+- `bun run db:generate` / `bun run db:migrate` / `bun run db:seed`: Prisma client, migrations, and market seed.
+- `make up` / `make down`: start / stop the Docker Compose stack (`api` and `db`).
+- `make setup`: `up`, `install`, `generate`, `migrate`, `seed`.
+- `make logs-api`: follow API logs.
 
-For frontend-only work, use `cd frontend && bun run dev` or `bun run build`.
+Copy `.env.example` to `.env` before starting the stack; `DATABASE_URL` and `GUEST_SECRET` are required by the API config.
+
 For documentation work, run `mint dev`, `mint validate`, and `mint broken-links` from `docs/`.
 
 ## Coding Style & Naming Conventions
 
 Follow existing TypeScript style: tabs, double quotes, semicolons, ESM imports, and trailing commas in multiline constructs. Use `camelCase` for variables/functions, `PascalCase` for components and types, and established kebab-case filenames (for example, `decimal-input.tsx`). No repository-wide formatter or linter is configured, so match adjacent code.
 
+The engine uses singular module namespaces (`engine.market`, `engine.balance`, `engine.order`, `engine.book`, `engine.trade`, `engine.event`) and `bigint` for all money and quantity values.
+
 ## Testing Guidelines
 
-Tests use `bun:test` and `.test.ts` filenames. Add unit coverage for local logic and integration coverage for cross-service behavior. There is no stated coverage threshold; regressions should include a test that fails without the fix. Run both test commands before submitting service-wide changes.
+Tests use `bun:test` and `*.test.ts` filenames. Add unit coverage for local logic and integration coverage for Postgres-backed API behavior. There is no stated coverage threshold; regressions should include a test that fails without the fix. Run `bun run test` and `bun run test:integration` before submitting service-wide changes.
 
 ## Commit & Pull Request Guidelines
 
-Use Conventional Commit prefixes: `feat:`, `fix:`, `docs:`, `ci:`, or a scope such as `fix(market-maker):`. Keep commits focused. Pull requests should explain the change, identify affected services, link issues, list verification commands, and include screenshots for visible frontend work. Call out migrations, environment changes, or snapshot compatibility concerns.
+Use Conventional Commit prefixes: `feat:`, `fix:`, `docs:`, `ci:`, or a scope such as `fix(engine):`. Keep commits focused. Pull requests should explain the change, identify affected packages, link issues, list verification commands, and include screenshots for visible web UI work. Call out migrations, environment changes, and engine API or snapshot compatibility concerns.
 
 ## Security & Configuration
 
-Never commit `.env.dev`, `.env.prod`, generated Prisma clients, engine snapshots, build output, or secrets. Do not add fallback production credentials. Preserve the established API error envelope and use `bigintReplacer` for BigInt values crossing JSON or Redis boundaries.
+Never commit `.env*`, generated Prisma clients (`apps/api/generated/`), engine snapshots, build output, or secrets. Do not add fallback production credentials. Preserve the established API error envelope and use `bigintReplacer` for BigInt values crossing JSON boundaries. The guest cookie is signed with `GUEST_SECRET` and must be set to a long random value outside local development.
