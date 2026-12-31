@@ -6,7 +6,6 @@
     <a href="https://github.com/hars-21/paperdrill/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/hars-21/paperdrill/actions/workflows/test.yml/badge.svg"></a>
     <img alt="Bun" src="https://img.shields.io/badge/runtime-Bun-000000?logo=bun&logoColor=white">
     <img alt="TypeScript" src="https://img.shields.io/badge/language-TypeScript-3178c6?logo=typescript&logoColor=white">
-    <img alt="Docker" src="https://img.shields.io/badge/deployment-Docker-2496ed?logo=docker&logoColor=white">
   </p>
 </div>
 
@@ -36,12 +35,12 @@ packages/engine (@paperdrill/engine: order book, matching, balances, events)
 PostgreSQL (users, markets, orders, fills, balances)
 ```
 
-| Package         | Responsibility                                                              |
-| --------------- | --------------------------------------------------------------------------- |
-| `packages/engine` | Pure matching engine: order book, balances, order lifecycle, trades, events |
-| `apps/api`      | Express REST/WebSocket API, guest sessions, Postgres persistence, market data |
-| `apps/web`      | React 19 / Tailwind 4 SPA for trading and market views                      |
-| `benchmarks`    | Engine, HTTP, and WebSocket performance suite                              |
+| Package           | Responsibility                                                                |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `packages/engine` | Pure matching engine: order book, balances, order lifecycle, trades, events   |
+| `apps/api`        | Express REST/WebSocket API, guest sessions, Postgres persistence, market data |
+| `apps/web`        | React 19 / Tailwind 4 SPA for trading and market views                        |
+| `benchmarks`      | Engine, HTTP, and WebSocket performance suite                                 |
 
 The engine runs inside the API process. Postgres is the only external runtime dependency; there is no Redis, worker, market-maker, or nginx in this architecture.
 
@@ -100,14 +99,14 @@ See `packages/engine/spec.md` for the module layout and event types.
 
 ## Development
 
-| Command                 | Description                                          |
-| ----------------------- | ---------------------------------------------------- |
-| `bun install`           | Install all workspace dependencies                   |
-| `bun run test`          | Run engine and API unit tests                        |
+| Command                    | Description                                        |
+| -------------------------- | -------------------------------------------------- |
+| `bun install`              | Install all workspace dependencies                 |
+| `bun run test`             | Run engine and API unit tests                      |
 | `bun run test:integration` | Run cross-service API + Postgres integration tests |
-| `bun run build`         | Build API and web packages                           |
-| `bun run bench`         | Run benchmarks against a seeded Postgres database    |
-| `make up` / `make down` | Start / stop the Docker Compose stack                |
-| `make logs-api`         | Follow API logs                                      |
+| `bun run build`            | Build API and web packages                         |
+| `bun run bench`            | Run benchmarks against a seeded Postgres database  |
+| `make up` / `make down`    | Start / stop the Docker Compose stack              |
+| `make logs-api`            | Follow API logs                                    |
 
 Integration tests and benchmarks expect a running Postgres instance (`make up db` or the CI service). Benchmarks use a disposable `paperdrill_bench` database.
