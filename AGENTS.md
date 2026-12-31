@@ -1,5 +1,7 @@
 # Repository Guidelines
 
+> **Legacy v1:** This tree is the archived, frozen v1 multi-service exchange. Do not add features or fix issues here; active development is the simplified single-process v2 exchange on `refactor/simulator`, which will replace `main`. See `LEGACY.md`.
+
 ## Project Structure & Module Organization
 
 PaperDrill is a Bun/TypeScript monorepo without a root `package.json`. Each package owns its dependencies and `bun.lock`:
