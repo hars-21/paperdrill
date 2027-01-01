@@ -3,9 +3,12 @@
   <p><strong>A trading simulator powered by a real matching engine.</strong></p>
 
   <p>
-    <a href="https://github.com/hars-21/paperdrill/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/hars-21/paperdrill/actions/workflows/test.yml/badge.svg"></a>
-    <img alt="Bun" src="https://img.shields.io/badge/runtime-Bun-000000?logo=bun&logoColor=white">
-    <img alt="TypeScript" src="https://img.shields.io/badge/language-TypeScript-3178c6?logo=typescript&logoColor=white">
+	  
+[![Tests](https://github.com/hars-21/paperdrill/actions/workflows/test.yml/badge.svg)](https://github.com/hars-21/paperdrill/actions/workflows/test.yml)
+![Bun](https://img.shields.io/badge/runtime-Bun-000000?logo=bun&logoColor=white)
+![TypeScript](https://img.shields.io/badge/language-TypeScript-3178c6?logo=typescript&logoColor=white)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://github.com/hars-21/paperdrill/blob/main/LICENSE)
+
   </p>
 </div>
 
