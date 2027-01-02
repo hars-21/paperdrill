@@ -14,12 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
-    # The API config is validated on import; unit tests never connect to the database.
-    env:
-      DATABASE_URL: postgresql://paperdrill:password@localhost:5432/paperdrill
-      CORS_ORIGIN: http://localhost:3000
-      GUEST_SECRET: unit-tests-only-secret
-      LOG_LEVEL: info
+    # Root scripts load .env.test; unit tests never connect to the database.
 
     steps:
       - name: Checkout repository
@@ -48,19 +43,16 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: paperdrill
+          POSTGRES_DB: paperdrill_test
           POSTGRES_USER: paperdrill
           POSTGRES_PASSWORD: password
         ports:
-          - 5432:5432
+          - 5433:5432
         options: >-
-          --health-cmd "pg_isready -U paperdrill"
+          --health-cmd "pg_isready -U paperdrill -d paperdrill_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 5
-
-    env:
-      DATABASE_URL: postgresql://paperdrill:password@localhost:5432/paperdrill
 
     steps:
       - name: Checkout repository

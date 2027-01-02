@@ -19,19 +19,16 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: paperdrill
+          POSTGRES_DB: paperdrill_test
           POSTGRES_USER: paperdrill
           POSTGRES_PASSWORD: password
         ports:
-          - 5432:5432
+          - 5433:5432
         options: >-
-          --health-cmd "pg_isready -U paperdrill"
+          --health-cmd "pg_isready -U paperdrill -d paperdrill_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 5
-
-    env:
-      DATABASE_URL: postgresql://paperdrill:password@localhost:5432/paperdrill
 
     steps:
       - name: Checkout repository
