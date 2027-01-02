@@ -49,17 +49,28 @@ The engine runs inside the API process. Postgres is the only external runtime de
 
 ## Quick start
 
-Requires [Bun](https://bun.sh) 1.3+ and Docker.
+Requires [Bun](https://bun.sh) 1.3+ and Docker (for Postgres only).
 
 ```sh
-cp .env.example .env
-make setup       # starts Postgres + API, installs deps, generates client, migrates and seeds
+cp .env.example .env   # set GUEST_SECRET
+make setup             # installs deps, starts Postgres, generates/migrates/seeds, then starts both dev servers
 ```
 
 - API (REST + WebSocket): `http://localhost:8000` (REST under `/v1`, `/health` for status)
-- Web app: `bun install && bun run dev:web` → `http://localhost:3000`
+- Web app: `http://localhost:3000`
 
-For local development without Docker Compose for the API, start only Postgres with `docker compose up -d db`, then run `bun install`, `bun run db:generate`, `bun run db:migrate`, `bun run db:seed`, `bun run dev:api`, and `bun run dev:web`.
+`make setup` ends by running `bun run dev`, so it stays in the foreground. To run the steps yourself (or start the dev servers in separate terminals):
+
+```sh
+docker compose up -d --wait
+bun install
+bun run db:generate
+bun run db:migrate
+bun run db:seed
+bun run dev            # or: bun run dev:api  and  bun run dev:web
+```
+
+All scripts read the single root `.env` (`PORT=8000` for the API, `WEB_PORT=3000` for the web dev server).
 
 ## Using the engine directly
 
@@ -102,14 +113,16 @@ See the [engine docs](docs/engine.mdx) for the module layout and event types.
 
 ## Development
 
-| Command                    | Description                                        |
-| -------------------------- | -------------------------------------------------- |
-| `bun install`              | Install all workspace dependencies                 |
-| `bun run test`             | Run engine and API unit tests                      |
-| `bun run test:integration` | Run cross-service API + Postgres integration tests |
-| `bun run build`            | Build API and web packages                         |
-| `bun run bench`            | Run benchmarks against a seeded Postgres database  |
-| `make up` / `make down`    | Start / stop the Docker Compose stack              |
-| `make logs-api`            | Follow API logs                                    |
+| Command                         | Description                                                          |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `bun install`                   | Install all workspace dependencies                                   |
+| `bun run dev`                   | Run API and web dev servers together                                 |
+| `bun run test`                  | Run engine and API unit tests                                         |
+| `bun run test:integration`      | Run cross-service API + Postgres integration tests                    |
+| `bun run build`                 | Build API and web packages                                           |
+| `bun run bench`                 | Run benchmarks against a seeded Postgres database                    |
+| `make setup`                    | Install, start Postgres, generate/migrate/seed, and start dev servers |
+| `make test`                     | Run unit and integration tests                                       |
+| `docker compose up -d` / `down` | Start / stop the Postgres container                                  |
 
-Integration tests and benchmarks expect a running Postgres instance (`make up db` or the CI service). Benchmarks use a disposable `paperdrill_bench` database.
+Integration tests and benchmarks expect a running Postgres instance (`docker compose up -d` or the CI service). Benchmarks use a disposable `paperdrill_bench` database.

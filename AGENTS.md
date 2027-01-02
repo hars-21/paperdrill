@@ -9,7 +9,7 @@ PaperDrill is a Bun/TypeScript monorepo with a root `package.json` defining work
 - `apps/web/`: React 19 / Tailwind 4 SPA; static assets live in `public/` and the Bun build script is `build.ts`.
 - `benchmarks/`: engine, HTTP, and WebSocket load suite using a disposable `paperdrill_bench` database.
 - `docs/`: Mintlify documentation source and site configuration (legacy content from the previous platform; verify against `apps/api/src` before relying on it).
-- `compose.yml` / `Makefile`: local development stack (`api` + `db` Postgres).
+- `compose.yml` / `Makefile`: local infrastructure (Postgres only in Compose; Bun runs the app natively).
 
 Keep engine unit tests in `packages/engine/tests/` and API unit/integration tests in `apps/api/tests/` (integration tests in `apps/api/tests/integration/`).
 
@@ -17,17 +17,17 @@ Keep engine unit tests in `packages/engine/tests/` and API unit/integration test
 
 Run `bun install` from the root after changing dependencies. Common commands:
 
-- `bun run dev:api` / `bun run dev:web`: run the API or web dev server locally.
+- `bun run dev` / `bun run dev:api` / `bun run dev:web`: run the API and web dev servers locally.
 - `bun run build`: build all workspaces.
 - `bun run test`: run engine and API unit tests (no database required).
 - `bun run test:integration`: run API + Postgres integration tests (requires Postgres).
 - `bun run bench`: run benchmarks (requires Postgres).
 - `bun run db:generate` / `bun run db:migrate` / `bun run db:seed`: Prisma client, migrations, and market seed.
-- `make up` / `make down`: start / stop the Docker Compose stack (`api` and `db`).
-- `make setup`: `up`, `install`, `generate`, `migrate`, `seed`.
-- `make logs-api`: follow API logs.
+- `docker compose up -d` / `docker compose down`: start / stop the Postgres container.
+- `make setup`: install deps, start Postgres, generate/migrate/seed, and start both dev servers.
+- `make test`: run unit and integration tests.
 
-Copy `.env.example` to `.env` before starting the stack; `DATABASE_URL` and `GUEST_SECRET` are required by the API config.
+Copy `.env.example` to `.env` and set `GUEST_SECRET`; all root scripts load this single file. `PORT` is the API port, `WEB_PORT` is the web dev server port, and `DATABASE_URL` is required by the API config.
 
 For documentation work, run `mint dev`, `mint validate`, and `mint broken-links` from `docs/`.
 

@@ -24,6 +24,7 @@ const staticRoutes: Record<string, () => Response | undefined> = {
 };
 
 const server = serve({
+	port: Number(process.env.WEB_PORT ?? 3000),
 	routes: {
 		...Object.fromEntries(
 			Object.entries(staticRoutes).map(([route, handler]) => [

@@ -8,15 +8,16 @@
 		"benchmarks"
 	],
 	"scripts": {
-		"dev:api": "bun run --filter '@paperdrill/api' dev",
-		"dev:web": "bun run --filter '@paperdrill/web' dev",
-		"db:generate": "bun run --filter '@paperdrill/api' db:generate",
-		"db:migrate": "bun run --filter '@paperdrill/api' db:migrate",
-		"db:seed": "bun run --filter '@paperdrill/api' db:seed",
-		"build": "bun run --filter '*' build",
-		"test": "bun run --filter '*' test",
-		"test:integration": "bun run --filter '@paperdrill/api' test:integration",
-		"bench": "bun benchmarks/src/index.ts",
+		"dev": "bun --env-file=.env run --filter '*' dev",
+		"dev:api": "bun --env-file=.env run --filter '@paperdrill/api' dev",
+		"dev:web": "bun --env-file=.env run --filter '@paperdrill/web' dev",
+		"build": "bun --env-file=.env run --filter '*' build",
+		"db:generate": "bun --env-file=.env run --filter '@paperdrill/api' db:generate",
+		"db:migrate": "bun --env-file=.env run --filter '@paperdrill/api' db:migrate",
+		"db:seed": "bun --env-file=.env run --filter '@paperdrill/api' db:seed",
+		"test": "bun --env-file=.env run --filter '*' test",
+		"test:integration": "bun --env-file=.env run --filter '@paperdrill/api' test:integration",
+		"bench": "bun --env-file=.env run benchmarks/src/index.ts",
 		"install:check": "bun install --frozen-lockfile"
 	}
 }

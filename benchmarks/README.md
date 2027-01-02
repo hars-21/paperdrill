@@ -4,10 +4,10 @@ The suite starts the real API on port 8002 and measures the main exchange paths.
 
 ## Run locally
 
-With the development stack running (`make up`):
+With Postgres running (`docker compose up -d --wait` from the repo root):
 
 ```sh
-make bench
+bun run bench
 ```
 
 ## Benchmarks
@@ -39,7 +39,7 @@ Change the workload with environment variables:
 | `WS_UPDATES`       |      20 |         |
 
 ```sh
-docker compose exec -e MATCHED_ORDERS=10000 api bun run bench
+MATCHED_ORDERS=10000 bun run bench
 ```
 
 The load generator, API, and Postgres share one machine, so only compare results from the same hardware.
