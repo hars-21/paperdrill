@@ -1,10 +1,10 @@
 # PaperDrill Benchmarks
 
-The suite starts the real API on port 8002 and measures the main exchange paths. It uses its own `paperdrill_bench` database, which is dropped and recreated on every run. Development data is not touched.
+The suite starts the real API on the port from `.env.test` (8100 by default) and measures the main exchange paths. It uses the `paperdrill_test` database, which is dropped and recreated on every run. Development data is not touched.
 
 ## Run locally
 
-With Postgres running (`docker compose up -d --wait` from the repo root):
+With the test Postgres running (`bun run test:env` from the repo root):
 
 ```sh
 bun run bench

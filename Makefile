@@ -16,6 +16,9 @@ setup:
 	bun run dev
 
 test:
+	@echo "Setting up test environment..."
+	bun run test:env
+
 	@echo "Running unit tests..."
 	bun run test
 

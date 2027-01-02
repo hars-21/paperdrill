@@ -15,9 +15,10 @@
 		"db:generate": "bun --env-file=.env run --filter '@paperdrill/api' db:generate",
 		"db:migrate": "bun --env-file=.env run --filter '@paperdrill/api' db:migrate",
 		"db:seed": "bun --env-file=.env run --filter '@paperdrill/api' db:seed",
-		"test": "bun --env-file=.env run --filter '*' test",
-		"test:integration": "bun --env-file=.env run --filter '@paperdrill/api' test:integration",
-		"bench": "bun --env-file=.env run benchmarks/src/index.ts",
+		"test": "bun --env-file=.env.test run --filter '*' test",
+		"test:integration": "bun --env-file=.env.test run --filter '*' test:integration",
+		"test:env": "docker compose --env-file .env.test -f compose.test.yml up -d --wait",
+		"bench": "bun --env-file=.env.test run benchmarks/src/index.ts",
 		"install:check": "bun install --frozen-lockfile"
 	}
 }

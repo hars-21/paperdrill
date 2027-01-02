@@ -125,4 +125,4 @@ See the [engine docs](docs/engine.mdx) for the module layout and event types.
 | `make test`                     | Run unit and integration tests                                       |
 | `docker compose up -d` / `down` | Start / stop the Postgres container                                  |
 
-Integration tests and benchmarks expect a running Postgres instance (`docker compose up -d` or the CI service). Benchmarks use a disposable `paperdrill_bench` database.
+Integration tests and benchmarks use `.env.test` with the isolated test Postgres (`bun run test:env`, port 5433; `make test` starts it automatically). Benchmarks recreate the test database on each run, so development data is untouched.

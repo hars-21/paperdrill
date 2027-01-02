@@ -1,31 +1,16 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 
-// Runs the real API against a separate "paperdrill_test" database on the same Postgres server.
+// Runs the real API against the disposable database configured in .env.test.
 // Every test uses a new guest, so the database does not need to be cleaned between runs.
-const PORT = "8001";
-const BASE_URL = `http://localhost:${PORT}`;
+const BASE_URL = `http://localhost:${process.env.PORT ?? "8100"}`;
 const API_DIR = `${import.meta.dir}/../..`;
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
-const databaseUrl = new URL(process.env.DATABASE_URL);
-databaseUrl.pathname = "/paperdrill_test";
-
-const env = {
-	...process.env,
-	NODE_ENV: "test",
-	PORT,
-	DATABASE_URL: databaseUrl.toString(),
-	CORS_ORIGIN: "http://localhost:3000",
-	GUEST_SECRET: "integration-tests-only-secret",
-	RATE_LIMIT_ENABLED: "false",
-	LOG_LEVEL: "info",
-	SENTRY_DSN: "",
-};
 
 let server: Bun.Subprocess | undefined;
 
 async function run(...cmd: string[]) {
-	const child = Bun.spawn(cmd, { cwd: API_DIR, env, stdout: "ignore", stderr: "inherit" });
+	const child = Bun.spawn(cmd, { cwd: API_DIR, env: process.env, stdout: "ignore", stderr: "inherit" });
 	if ((await child.exited) !== 0) throw new Error(`Command failed: ${cmd.join(" ")}`);
 }
 
@@ -43,7 +28,7 @@ async function waitFor<T>(check: () => Promise<T | undefined | false>): Promise<
 async function startServer() {
 	const child = Bun.spawn(["bun", "src/index.ts"], {
 		cwd: API_DIR,
-		env,
+		env: process.env,
 		stdout: "ignore",
 		stderr: "inherit",
 	});
