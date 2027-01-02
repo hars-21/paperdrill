@@ -15,6 +15,7 @@ export interface DepthChange {
 	side: "bids" | "asks";
 	price: bigint;
 	qty: bigint;
+	revision: number;
 }
 
 export interface DepthEvent extends DepthChange {

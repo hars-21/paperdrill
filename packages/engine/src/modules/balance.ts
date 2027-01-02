@@ -138,7 +138,15 @@ export function createBalance({
 			quote.available -= locked;
 			quote.locked += locked;
 
-			emitBalanceChanged(userId, marketMeta.quoteAsset, -locked, locked, "order.locked", id, symbol);
+			emitBalanceChanged(
+				userId,
+				marketMeta.quoteAsset,
+				-locked,
+				locked,
+				"order.locked",
+				id,
+				symbol,
+			);
 			return { asset: marketMeta.quoteAsset, locked };
 		}
 
@@ -173,10 +181,42 @@ export function createBalance({
 			sellerBase.locked -= fill.qty;
 			buyerBase.available += fill.qty;
 
-			emitBalanceChanged(fill.buyerId, marketMeta.quoteAsset, 0n, -cost, "fill.settled", fill.id, fill.symbol);
-			emitBalanceChanged(fill.buyerId, marketMeta.baseAsset, fill.qty, 0n, "fill.settled", fill.id, fill.symbol);
-			emitBalanceChanged(fill.sellerId, marketMeta.quoteAsset, cost, 0n, "fill.settled", fill.id, fill.symbol);
-			emitBalanceChanged(fill.sellerId, marketMeta.baseAsset, 0n, -fill.qty, "fill.settled", fill.id, fill.symbol);
+			emitBalanceChanged(
+				fill.buyerId,
+				marketMeta.quoteAsset,
+				0n,
+				-cost,
+				"fill.settled",
+				fill.id,
+				fill.symbol,
+			);
+			emitBalanceChanged(
+				fill.buyerId,
+				marketMeta.baseAsset,
+				fill.qty,
+				0n,
+				"fill.settled",
+				fill.id,
+				fill.symbol,
+			);
+			emitBalanceChanged(
+				fill.sellerId,
+				marketMeta.quoteAsset,
+				cost,
+				0n,
+				"fill.settled",
+				fill.id,
+				fill.symbol,
+			);
+			emitBalanceChanged(
+				fill.sellerId,
+				marketMeta.baseAsset,
+				0n,
+				-fill.qty,
+				"fill.settled",
+				fill.id,
+				fill.symbol,
+			);
 		}
 	}
 
@@ -196,7 +236,15 @@ export function createBalance({
 			quote.locked -= remaining;
 			quote.available += remaining;
 
-			emitBalanceChanged(order.userId, marketMeta.quoteAsset, remaining, -remaining, "order.released", id, symbol);
+			emitBalanceChanged(
+				order.userId,
+				marketMeta.quoteAsset,
+				remaining,
+				-remaining,
+				"order.released",
+				id,
+				symbol,
+			);
 			return { asset: marketMeta.quoteAsset, released: remaining };
 		}
 
@@ -209,14 +257,38 @@ export function createBalance({
 		base.locked -= remainingQty;
 		base.available += remainingQty;
 
-		emitBalanceChanged(order.userId, marketMeta.baseAsset, remainingQty, -remainingQty, "order.released", id, symbol);
+		emitBalanceChanged(
+			order.userId,
+			marketMeta.baseAsset,
+			remainingQty,
+			-remainingQty,
+			"order.released",
+			id,
+			symbol,
+		);
 		return { asset: marketMeta.baseAsset, released: remainingQty };
+	}
+
+	function restore(
+		rows: readonly { userId: string; asset: string; available: bigint; locked: bigint }[],
+	) {
+		balances.clear();
+		for (const row of rows) {
+			if (!market.hasAsset(row.asset)) continue;
+			let userBalance = balances.get(row.userId);
+			if (!userBalance) {
+				userBalance = {};
+				balances.set(row.userId, userBalance);
+			}
+			userBalance[row.asset] = { available: row.available, locked: row.locked };
+		}
 	}
 
 	return {
 		deposit,
 		initialize,
 		get,
+		restore,
 		// internal (used by order module / tests)
 		lock,
 		settleFills,

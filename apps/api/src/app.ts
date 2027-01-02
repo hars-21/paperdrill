@@ -16,7 +16,6 @@ app.set("trust proxy", 1);
 app.use(requestContext);
 app.use(cors(config.cors));
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
 
 app.get("/", (_req: Request, res: Response) => {
 	res.status(200).json({

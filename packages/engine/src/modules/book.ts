@@ -35,9 +35,11 @@ export function createBook({ market, event }: { market: MarketModule; event: Eve
 		}
 	}
 
-	function emitDepthChange(symbol: string, side: BookSide, price: bigint, qty: bigint) {
+	function emitDepthChange(symbol: string, side: BookSide, price: bigint, qty: bigint): DepthChange {
 		depthRevision += 1;
-		event.emit({ type: "depth.changed", symbol, side, price, qty });
+		const change = { symbol, side, price, qty, revision: depthRevision };
+		event.emit({ type: "depth.changed", ...change });
+		return change;
 	}
 
 	function add(order: InternalOrder): DepthChange | null {
@@ -65,14 +67,7 @@ export function createBook({ market, event }: { market: MarketModule; event: Eve
 			}
 		}
 
-		const change = {
-			symbol,
-			side: marketSide,
-			price,
-			qty: priceLevel?.totalQty ?? remainingQty,
-		};
-		emitDepthChange(change.symbol, change.side, change.price, change.qty);
-		return change;
+		return emitDepthChange(symbol, marketSide, price, priceLevel?.totalQty ?? remainingQty);
 	}
 
 	function remove(order: InternalOrder): DepthChange | null {
@@ -95,8 +90,7 @@ export function createBook({ market, event }: { market: MarketModule; event: Eve
 			}
 		}
 
-		emitDepthChange(symbol, marketSide, price, priceLevel.totalQty);
-		return { symbol, side: marketSide, price, qty: priceLevel.totalQty };
+		return emitDepthChange(symbol, marketSide, price, priceLevel.totalQty);
 	}
 
 	function getBestPrice(symbol: string, side: "BUY" | "SELL"): bigint | null {

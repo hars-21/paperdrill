@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { prisma } from "../db";
-import { tradeHistoryQuerySchema } from "../schema/exchange";
+import { tradesQuerySchema } from "../schema/exchange";
 import { sendApiError } from "../utils/apiError";
 import { formatUserTrade } from "../utils/formatter";
 import { logger } from "../utils/logger";
@@ -12,7 +12,7 @@ export function getUserData(req: Request, res: Response) {
 
 export async function getTradeHistory(req: Request, res: Response) {
 	const userId = req.user!.id;
-	const parsed = tradeHistoryQuerySchema.safeParse(req.query);
+	const parsed = tradesQuerySchema.safeParse(req.query);
 	if (!parsed.success) {
 		sendValidationError(res, parsed.error);
 		return;

@@ -40,11 +40,6 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
 	}
 
 	const message = error instanceof Error ? error.message : "Unknown error";
-	if (message === "Engine response timed out") {
-		sendApiError(res, 504, "ENGINE_TIMEOUT", "The matching engine did not respond in time");
-		return;
-	}
-
 	logger.error("Unhandled request error", {
 		requestId: req.requestId,
 		method: req.method,

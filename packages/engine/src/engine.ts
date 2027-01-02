@@ -115,12 +115,14 @@ export function createEngine(options: EngineOptions = {}) {
 			get: balance.get,
 			deposit: balance.deposit,
 			initialize: balance.initialize,
+			restore: balance.restore,
 		},
 		order: {
 			place: order.place,
 			cancel: order.cancel,
 			get: order.get,
 			listOpen: order.listOpen,
+			restore: order.restore,
 		},
 		trade: {
 			list: trade.list,

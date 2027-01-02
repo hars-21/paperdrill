@@ -4,7 +4,7 @@
 
 PaperDrill is a Bun/TypeScript monorepo with a root `package.json` defining workspaces for `apps/*`, `packages/*`, and `benchmarks`.
 
-- `packages/engine/`: pure, synchronous `@paperdrill/engine` matching module (order book, balances, orders, trades, in-process events). No database, Redis, network, or env config. `spec.md` documents the module layout and API.
+- `packages/engine/`: pure, synchronous `@paperdrill/engine` matching module (order book, balances, orders, trades, in-process events). No database, Redis, network, or env config. `docs/engine.mdx` documents the module layout and API.
 - `apps/api/`: Express REST/WebSocket API that hosts the engine in-process, guest sessions, Prisma/Postgres persistence, tickers, and candles. Prisma schema, migrations, and seed live in `prisma/`; generated client is written to `generated/`.
 - `apps/web/`: React 19 / Tailwind 4 SPA; static assets live in `public/` and the Bun build script is `build.ts`.
 - `benchmarks/`: engine, HTTP, and WebSocket load suite using a disposable `paperdrill_bench` database.

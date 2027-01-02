@@ -61,7 +61,7 @@ export function broadcastEngineEvent(event: EngineEvent) {
 			broadcast(channel, {
 				channel,
 				event: "depth",
-				lastUpdateId: Date.now(),
+				lastUpdateId: event.revision,
 				...formatted,
 			});
 			break;
